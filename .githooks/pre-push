@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Runs the full check before every push. Enable once per clone:
+#   git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/bin/ci"
