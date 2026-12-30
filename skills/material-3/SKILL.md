@@ -18,18 +18,40 @@ This skill guides implementation of Google's Material Design 3 (MD3) — a perso
 
 MD3 is built on three principles:
 - **Personal**: Dynamic color adapts UI to the user's wallpaper or content. Theming is individual, not one-size-fits-all.
-- **Adaptive**: Layouts transform across 5 window size classes. Components resize, reposition, and change form factor responsively.
+- **Adaptive**: Layouts transform across 5 breakpoints (window size classes). Components resize, reposition, and change form factor responsively.
 - **Expressive**: Shape morphing, spring physics, and emphasized typography create moments of delight without sacrificing usability.
 
-## Current Updates: Google I/O 2026
+## Current Status: Q4 2026
 
-Material's [Google I/O 2026 update](https://m3.material.io/blog/whats-new-at-io26) reinforces a **Compose-first** Android path and expands expressive/adaptive guidance:
+Checked on 2026-12-30 against the published artifacts and m3.material.io. Versions move; check them again before you pin one.
 
-- **Material Android is Compose-first**: For new Android work, prefer Jetpack Compose Material3 for the latest components, expressive APIs, adaptive scaffolds, and Styles API integration. Android Views may remain necessary in existing apps, but they should not be treated as the default path for new Material 3 implementations.
-- **Expressive layout system**: Use an expressive layout scaffold to adapt screens across mobile, desktop, foldables, watches, XR, and other spatial form factors. Start from adaptive scaffolds/window size classes instead of fixed phone-first layouts.
-- **8dp spacing system**: Apply spacing tokens for margins, padding, and gaps so layouts and components can adapt programmatically to device type and density.
-- **New/updated expressive components**: Lists, menus, search, and search app bars have refreshed expressive guidance, with Jetpack Compose as the primary implementation target.
-- **Watches and XR**: Watches emphasize physics-based motion, arc text, and edge-hugging containers. XR emphasizes spatial panels and depth-based elevation.
+| Stack | Current stable | State |
+|-------|----------------|-------|
+| Jetpack Compose | `material3` 1.5.0 (BOM `2026.12.00`) | **Primary.** [Stable since November 2026](https://m3.material.io/blog/compose-material-3-is-stable), including most Expressive components and the motion scheme |
+| Compose adaptive | `material3.adaptive` 1.3.0 | Navigation 3 scene strategies in `adaptive-navigation3` |
+| Compose Material 2 (`androidx.compose.material`) | 1.13.1 | Deprecated, no longer actively maintained. Migrate to `material3` |
+| Android Views (MDC-Android) | 1.14.0 | Maintenance mode. Keep existing screens working; build new UI in Compose |
+| Flutter | `material_ui` 1.14.0 (Flutter 3.50) | Material is now a separate package. Expressive is opt-in per component |
+| Web (`@material/web`) | 2.5.0 | Maintenance mode. No supported Expressive components |
+
+**New since Google I/O 2026** ([Material 2026 Wrapped](https://m3.material.io/blog/2026-wrapped)):
+- **Scroll field**: a new component. Pick a number by scrolling or typing.
+- **Expressive styles** for text fields, filter and input chips, and time pickers (with a new inline scroll variant). Compose often calls this style "tonal" or "vibrant".
+- **Spacing tokens** on an 8dp scale, plus layout scaffold and desktop guidance. See `references/layout-and-responsive.md`.
+
+**No longer recommended by the spec.** The old components still compile. Do not pick them for new UI:
+
+| Instead of | Use |
+|------------|-----|
+| Segmented button | Connected button group |
+| Navigation drawer | Expanded navigation rail |
+| Baseline navigation bar (80dp) | Flexible navigation bar (64dp) |
+| Baseline navigation rail (80dp) | Collapsed (96dp) or expanded (220–360dp) rail |
+| Bottom app bar | Docked toolbar |
+| Medium and large app bars | Medium flexible and large flexible app bars |
+| Small FAB, surface-colored FAB | FAB (56dp), medium FAB (80dp), large FAB (96dp) |
+| Assist and suggestion chips | Extra-small buttons |
+| Indeterminate circular progress, for waits under 5 seconds | Loading indicator |
 
 **Key differences from MD2:**
 - Tonal surfaces replace elevation shadows as the primary depth cue
@@ -56,7 +78,7 @@ Data display             → See references/component-catalog.md § Data Display
 **What platform?**
 ```
 Jetpack Compose          → Primary: androidx.compose.material3, MaterialTheme, references/*
-Flutter                  → useMaterial3: true in ThemeData, ColorScheme.fromSeed()
+Flutter                  → package:material_ui, ColorScheme.fromSeed() (Material 3 is the default)
 Web (vanilla JS)         → @material/web (limited; maintenance mode) + CSS custom properties
 Web (React/Vue/Svelte)   → CSS custom properties + wrapper components (no official React lib)
 Web (CSS-only)           → MD3 token values as CSS custom properties (no <md-*> elements)
@@ -104,7 +126,7 @@ Full details: `references/color-system.md`
 | Label | L / M / S | Buttons, chips, captions |
 
 Each style has tokens for: `-font`, `-weight`, `-size`, `-line-height`, `-tracking`
-Plus 15 **emphasized** variants (higher weight) via `--md-sys-typescale-emphasized-*`
+Plus 15 **emphasized** variants (higher weight) via `--md-sys-typescale-emphasized-*`. In Compose: `MaterialTheme.typography.titleLargeEmphasized`, and so on.
 
 Full details: `references/typography-and-shape.md`
 
@@ -112,30 +134,35 @@ Full details: `references/typography-and-shape.md`
 | Token | Value | Example components |
 |-------|-------|-------------------|
 | `none` | 0dp | — |
-| `extra-small` | 4dp | Chips, snackbars |
-| `small` | 8dp | Text fields, menus |
-| `medium` | 12dp | Cards |
-| `large` | 16dp | FABs, navigation drawer |
-| `large-increased` | 20dp | (Expressive) |
-| `extra-large` | 28dp | Dialogs, bottom sheets |
+| `extra-small` | 4dp | Snackbars, baseline text fields (filled: top corners only), baseline menus |
+| `small` | 8dp | Chips |
+| `medium` | 12dp | Cards, expressive chips (unselected) |
+| `large` | 16dp | FAB, expressive menus and lists |
+| `large-increased` | 20dp | Medium FAB |
+| `extra-large` | 28dp | Dialogs, date and time pickers, bottom sheets, large FAB |
 | `extra-large-increased` | 32dp | (Expressive) |
 | `extra-extra-large` | 48dp | (Expressive) |
-| `full` | 9999px | Buttons, chips, badges |
+| `full` | 9999px | Buttons, badges, search bar, selected expressive chips, expressive text fields |
+
+### Spacing Tokens
+The spacing scale is based on `space100` = 8dp: `space50` 4dp, `space100` 8dp, `space150` 12dp, `space200` 16dp, `space300` 24dp, `space400` 32dp, `space600` 48dp. Full scale: `references/layout-and-responsive.md`. Compose `material3` 1.5.0 has no public spacing API, so define the values once in your theme.
 
 ### Elevation Levels
-| Level | DP | Tonal offset | Use |
-|-------|-----|-------------|-----|
-| 0 | 0dp | None | Flat surfaces, most components at rest |
-| 1 | 1dp | +5% primary | Elevated cards, modal sheets |
-| 2 | 3dp | +8% primary | Menus, nav bar, scrolled app bar |
-| 3 | 6dp | +11% primary | FAB, dialogs, search, date/time pickers |
-| 4 | 8dp | +12% primary | (hover/focus increase only) |
-| 5 | 12dp | +14% primary | (hover/focus increase only) |
+| Level | DP | Use |
+|-------|-----|-----|
+| 0 | 0dp | Most components at rest |
+| 1 | 1dp | Elevated cards and buttons, modal bottom sheets |
+| 2 | 3dp | Menus, navigation bar, scrolled app bar |
+| 3 | 6dp | FAB, dialogs, date and time pickers |
+| 4 | 8dp | Hover and focus increase only |
+| 5 | 12dp | Hover and focus increase only |
 
-Elevation in MD3 is communicated through **tonal surface color**, not shadows. Shadows are only used when needed for additional protection against busy backgrounds.
+Show depth with the **surface container roles** (`surface-container-lowest` to `surface-container-highest`), not with a primary-color overlay. The old "+5% primary" tonal overlay is not part of the current spec. Add a shadow only when an element floats over busy content.
 
 ### Motion
-MD3 Expressive (May 2025) introduced **spring-based motion physics** for components. The legacy easing/duration system is still used for **transitions** (enter/exit/shared-axis):
+Components move with **springs**. There are two schemes, `standard` and `expressive`, and each has `fast`, `default` and `slow` springs in two kinds: **spatial** (position, size, shape; can overshoot) and **effects** (color, alpha; never overshoots). In Compose, read them from `MaterialTheme.motionScheme`. Values: `references/typography-and-shape.md`.
+
+The easing/duration system is still used for **transitions** (enter/exit/shared-axis) and on the web:
 
 | Easing | Duration | Transition type |
 |--------|----------|-----------------|
@@ -156,71 +183,121 @@ CSS easing values:
 
 ## Component Quick Reference
 
-| Component | Web Element | Key Variants | Category |
-|-----------|------------|--------------|----------|
-| Button | `md-filled-button`, `md-outlined-button`, `md-text-button`, `md-elevated-button`, `md-filled-tonal-button` | Filled, Outlined, Text, Elevated, Tonal; 5 sizes (XS–XL); toggle | Actions |
-| Button group | `md-button-group` | Standard, connected | Actions |
-| Extended FAB | `md-extended-fab` | Surface, Primary, Secondary, Tertiary | Actions |
-| FAB | `md-fab` | Small, Medium, Large | Actions |
-| FAB menu | — | — | Actions |
-| Icon button | `md-icon-button`, `md-filled-icon-button`, `md-filled-tonal-icon-button`, `md-outlined-icon-button` | Standard, Filled, Filled Tonal, Outlined | Actions |
-| Segmented button | — | Single-select, Multi-select | Actions |
-| Split button | — | — | Actions |
-| Badge | — | Small (dot), Large (count) | Communication |
-| Loading indicator | — | Linear, Circular | Communication |
-| Progress indicator | `md-linear-progress`, `md-circular-progress` | Linear, Circular; determinate/indeterminate | Communication |
-| Snackbar | — | Single-line, Two-line, Action | Communication |
-| Tooltip | — | Plain, Rich | Communication |
-| Card | — | Filled, Outlined, Elevated | Containment |
-| Carousel | — | Multi-browse, Uncontained, Hero | Containment |
-| Dialog | `md-dialog` | Basic, Full-screen | Containment |
-| Bottom sheet | — | Standard, Modal | Sheets |
-| Side sheet | — | Standard, Modal | Sheets |
-| Divider | `md-divider` | Full-width, Inset | Containment |
-| Checkbox | `md-checkbox` | — | Input |
-| Chips | `md-chip-set`, `md-assist-chip`, `md-filter-chip`, `md-input-chip`, `md-suggestion-chip` | Assist, Filter, Input, Suggestion | Input |
-| Date picker | — | Docked, Modal, Range | Input |
-| Menu | `md-menu`, `md-menu-item` | — | Input |
-| Radio button | `md-radio` | — | Input |
-| Slider | `md-slider` | Continuous, Discrete, Range | Input |
-| Switch | `md-switch` | With/without icon | Input |
-| Text field | `md-filled-text-field`, `md-outlined-text-field` | Filled, Outlined | Input |
-| Time picker | — | Docked, Modal | Input |
-| App bar (top) | — | Center-aligned, Small, Medium, Large | Navigation |
-| Navigation bar | `md-navigation-bar` | — | Navigation |
-| Navigation drawer | `md-navigation-drawer` | Standard, Modal | Navigation |
-| Navigation rail | — | — | Navigation |
-| Search | — | Search bar, Search view | Navigation |
-| Tabs | `md-tabs`, `md-primary-tab`, `md-secondary-tab` | Primary, Secondary | Navigation |
-| Toolbar | — | — | Navigation |
-| List | `md-list`, `md-list-item` | One-line, Two-line, Three-line | Data Display |
+Compose names are from `material3` 1.5.0. **(exp)** = still needs an opt-in. **(labs)** = in `@material/web/labs`, not a supported component. **†** = no longer recommended by the spec.
 
-**Note:** Components marked with `—` for web element don't have @material/web implementations yet. Use CSS custom properties with standard HTML for these. **Compose** mappings and examples live in `references/component-catalog.md`.
+| Component | Compose | Web element | Variants and notes |
+|-----------|---------|-------------|--------------------|
+| Button | `Button`, `FilledTonalButton`, `ElevatedButton`, `OutlinedButton`, `TextButton`; toggle: `ToggleButton` | `md-filled-button`, `md-filled-tonal-button`, `md-elevated-button`, `md-outlined-button`, `md-text-button` | 5 colors; 5 sizes (32/40/56/96/136dp); round or square; toggle |
+| Button group | `ButtonGroup`; connected: `ToggleButton` + `ButtonGroupDefaults` | — | Standard, connected |
+| Split button | `SplitButtonLayout` | — | Main action plus a menu of related actions |
+| Segmented button † | `SingleChoiceSegmentedButtonRow` | `md-outlined-segmented-button` (labs) | Use a connected button group |
+| Icon button | `IconButton`, `FilledIconButton`, `FilledTonalIconButton`, `OutlinedIconButton`; toggle: `IconToggleButton` | `md-icon-button`, `md-filled-icon-button`, `md-filled-tonal-icon-button`, `md-outlined-icon-button` | 5 sizes; narrow, default, wide |
+| FAB | `FloatingActionButton`, `MediumFloatingActionButton`, `LargeFloatingActionButton` | `md-fab` | 56, 80, 96dp |
+| Extended FAB | `SmallExtendedFloatingActionButton`, `MediumExtendedFloatingActionButton`, `LargeExtendedFloatingActionButton` | `md-fab` with `label` | 56, 80, 96dp |
+| FAB menu | `FloatingActionButtonMenu` + `ToggleFloatingActionButton` | — | Opens related actions from the FAB |
+| Badge | `Badge`, `BadgedBox` | `md-badge` (labs) | Small (dot), large (count) |
+| Loading indicator | `LoadingIndicator`, `ContainedLoadingIndicator` (exp) | — | Morphing shape for waits under 5 seconds; pull to refresh |
+| Progress indicator | `LinearProgressIndicator`, `CircularProgressIndicator`, `LinearWavyProgressIndicator`, `CircularWavyProgressIndicator` | `md-linear-progress`, `md-circular-progress` | Determinate, indeterminate; flat or wavy |
+| Snackbar | `Snackbar`, `SnackbarHost` | — | Optional action |
+| Tooltip | `TooltipBox` with `PlainTooltip` or `RichTooltip` (exp) | — | Plain, rich |
+| Card | `Card`, `ElevatedCard`, `OutlinedCard` | `md-filled-card`, `md-elevated-card`, `md-outlined-card` (labs) | Filled, elevated, outlined |
+| Carousel | `HorizontalMultiBrowseCarousel`, `HorizontalUncontainedCarousel`, `HorizontalCenteredHeroCarousel` | — | Multi-browse, uncontained, hero |
+| Dialog | `AlertDialog`, `BasicAlertDialog` | `md-dialog` | Basic, full-screen |
+| Bottom sheet | `ModalBottomSheet`, `BottomSheetScaffold` (exp) | — | Standard, modal |
+| Side sheet | — | — | Standard, modal. Build with a pane or `Surface` |
+| Divider | `HorizontalDivider`, `VerticalDivider` | `md-divider` | Full-width, inset |
+| Checkbox | `Checkbox`, `TriStateCheckbox` | `md-checkbox` | |
+| Chips | `FilterChip`, `InputChip`; † `AssistChip`, `SuggestionChip` | `md-chip-set`, `md-filter-chip`, `md-input-chip`; † `md-assist-chip`, `md-suggestion-chip` | Expressive: filter and input only |
+| Date picker | `DatePicker`, `DateRangePicker`, `DatePickerDialog` | — | Docked, modal, range |
+| Time picker | `TimePicker`, `TimeInput`, `TimeScroll`, `TimePickerDialog` | — | Dial (modal), input, scroll (inline) |
+| Scroll field | `ScrollField` | — | Small, medium, large; finite or looping |
+| Menu | `DropdownMenu`; expressive: `DropdownMenuPopup` + `DropdownMenuGroup` | `md-menu`, `md-menu-item` | Baseline; vertical (standard or vibrant colors) |
+| Radio button | `RadioButton` | `md-radio` | |
+| Slider | `Slider`, `RangeSlider`, `VerticalSlider` | `md-slider` | Continuous, discrete, range |
+| Switch | `Switch` | `md-switch` | With or without icon |
+| Text field | `TextField`, `OutlinedTextField`, `SecureTextField` | `md-filled-text-field`, `md-outlined-text-field` | Filled, outlined |
+| App bar | `TopAppBar`, `MediumFlexibleTopAppBar`, `LargeFlexibleTopAppBar`; `AppBarWithSearch` (exp) | — | Search, small, medium flexible, large flexible |
+| Navigation bar | `ShortNavigationBar`; baseline † `NavigationBar` | `md-navigation-bar` (labs) | 3–5 destinations |
+| Navigation rail | `WideNavigationRail`, `ModalWideNavigationRail`; baseline † `NavigationRail` | — | Collapsed, expanded; 3–7 destinations |
+| Navigation drawer † | `ModalNavigationDrawer` | `md-navigation-drawer` (labs) | Use an expanded navigation rail |
+| Search | `SearchBar` + `ExpandedFullScreenSearchBar` or `ExpandedDockedSearchBar` | — | Contained (recommended), divided |
+| Tabs | `PrimaryTabRow`, `SecondaryTabRow` | `md-tabs`, `md-primary-tab`, `md-secondary-tab` | Primary, secondary |
+| Toolbar | Docked: `FlexibleBottomAppBar`; floating: `HorizontalFloatingToolbar`, `VerticalFloatingToolbar` | — | Standard or vibrant. Do not show with a navigation bar |
+| List | `ListItem`, `SegmentedListItem` | `md-list`, `md-list-item` | Standard, segmented; one to three lines |
+
+For components with no web element, use semantic HTML with the MD3 CSS custom properties.
 
 Full component details with code examples: `references/component-catalog.md`
 
 ## Jetpack Compose (primary)
 
-Use **`androidx.compose.material3`** with `MaterialTheme` and Material 3 composables (`Scaffold`, `Button`, `NavigationBar`, top app bars, etc.).
-
-- **Theming**: `MaterialTheme(colorScheme = …, typography = …, shapes = …)`. Prefer `dynamicLightColorScheme` / `dynamicDarkColorScheme` on **Android 12+ (API 31+)** when dynamic color is desired; otherwise `lightColorScheme` / `darkColorScheme` or generated theme code from Material Theme Builder.
-- **Adaptive UI**: Window size classes, list-detail and supporting-pane layouts, foldables — see `references/layout-and-responsive.md` and `references/navigation-patterns.md`.
-- **Edge-to-edge & insets**: Lay out content with `WindowInsets` / scaffold padding so bars and IME behave correctly — see `references/layout-and-responsive.md`.
-- **Experimental APIs**: Some Material 3 APIs require `@OptIn(ExperimentalMaterial3Api::class)` or expressive opt-ins; match your BOM and compiler.
+Use **`androidx.compose.material3`**. Take versions from the BOM:
 
 ```kotlin
-MaterialTheme(
-    colorScheme = colorScheme, // from dynamicLightColorScheme / lightColorScheme / etc.
-    typography = Typography(),
-    shapes = Shapes(),
-) {
-    // M3 content — prefer references for Scaffold, navigation, text fields
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
+    // Window information, and panes with Navigation 3
+    implementation("androidx.compose.material3.adaptive:adaptive")
+    implementation("androidx.compose.material3.adaptive:adaptive-navigation3")
 }
 ```
+
+```kotlin
+// Pass fontFamily: in 1.5.0 a plain Typography() gives the emphasized styles the normal weight
+private val AppTypography = Typography(fontFamily = FontFamily.SansSerif)
+
+@Composable
+fun AppTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> darkColorScheme()
+        else -> expressiveLightColorScheme()
+    }
+    // Same as MaterialTheme, but defaults to the expressive motion scheme.
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        typography = AppTypography,
+        content = content,
+    )
+}
+```
+
+- **Theming**: `dynamicLightColorScheme` / `dynamicDarkColorScheme` need **Android 12+ (API 31+)**. For a brand theme, use `lightColorScheme` / `darkColorScheme` with your roles, or code from Material Theme Builder. Use `MaterialTheme` in place of `MaterialExpressiveTheme` if you want the calmer standard motion.
+- **Adaptive UI**: `currentWindowAdaptiveInfoV2()`, `NavigationSuiteScaffold`, and Navigation 3 scene strategies. See `references/layout-and-responsive.md` and `references/navigation-patterns.md`.
+- **Edge-to-edge & insets**: Lay out content with `WindowInsets` / scaffold padding so bars and the IME behave correctly. See `references/layout-and-responsive.md`.
+- **Icons**: `material-icons-extended` has had no update since version 1.7.8 (February 2025). Export [Material Symbols](https://fonts.google.com/icons) as vector drawables and load them with `painterResource`.
+
+**Still experimental in 1.5.0:**
+- `ExperimentalMaterial3Api`: bottom sheets, tooltips, `AppBarWithSearch`.
+- `ExperimentalMaterial3ExpressiveApi`: `LoadingIndicator`, `ContainedLoadingIndicator`, `MaterialShapes` conversions such as `toShape()`.
+
+Remove opt-ins that older expressive code needed for buttons, toolbars, flexible app bars, the FAB menu or the motion scheme. Those are stable now.
+
+**Deprecated in 1.5.0:**
+
+| Deprecated | Replacement |
+|------------|-------------|
+| `Slider(value = …)`, `RangeSlider(value = …)` | Overloads that take a `SliderState` / `RangeSliderState` |
+| `ListItem(headlineContent = …)` | `ListItem(…) { Text(…) }` |
+| `SearchBar(expanded = …)`, `SearchBar(query = …)`, `DockedSearchBar` | `SearchBar(state, inputField)` with an `Expanded…SearchBar` |
+| `TabRow`, `ScrollableTabRow` | `PrimaryTabRow` / `SecondaryTabRow` and their scrollable versions |
+| `rememberModalBottomSheetState`, `rememberStandardBottomSheetState` | `rememberBottomSheetState(initialValue, enabledValues)` |
+| `currentWindowAdaptiveInfo()` (adaptive 1.3.0) | `currentWindowAdaptiveInfoV2()` |
 
 ## Web (limited): @material/web
 
 **Important:** Per [Material Design 3 for Web](https://m3.material.io/develop/web), **Material Web Components are in maintenance mode** and **M3 Expressive is not implemented on Web**. Use `@material/web` for token-backed web UIs when appropriate, but do not treat it as equivalent to Compose for current Expressive features.
+
+Version 2.5.0 has unsupported experiments under `@material/web/labs`: cards, badge, navigation bar, navigation drawer, segmented buttons, and a set of expressive prototypes in `labs/gb`. Labs code can change or disappear in any release. Do not build a product on it without the user's agreement.
 
 ### Setup
 
@@ -312,7 +389,7 @@ md-filled-button {
 }
 
 md-outlined-text-field {
-  --md-outlined-text-field-container-shape: var(--md-sys-shape-corner-small);
+  --md-outlined-text-field-container-shape: var(--md-sys-shape-corner-extra-small);
   --md-outlined-text-field-focus-outline-color: var(--md-sys-color-primary);
 }
 ```
@@ -343,93 +420,43 @@ Full theming guide: `references/theming-and-dynamic-color.md`
 
 ### App Shell
 
-Standard MD3 app with responsive navigation + top app bar + content area:
+`NavigationSuiteScaffold` picks the navigation component for the window: a flexible navigation bar at compact width, a horizontal-item bar at compact height or in tabletop posture, and a collapsed rail everywhere else.
 
-```html
-<div class="md3-app">
-  <nav class="md3-nav-rail" aria-label="Main navigation">
-    <!-- Navigation rail for medium+ screens -->
-    <md-fab size="small" aria-label="Compose">
-      <md-icon slot="icon">edit</md-icon>
-    </md-fab>
-    <md-navigation-bar>
-      <md-navigation-tab label="Home">
-        <md-icon slot="active-icon">home</md-icon>
-        <md-icon slot="inactive-icon">home</md-icon>
-      </md-navigation-tab>
-      <md-navigation-tab label="Search">
-        <md-icon slot="active-icon">search</md-icon>
-        <md-icon slot="inactive-icon">search</md-icon>
-      </md-navigation-tab>
-    </md-navigation-bar>
-  </nav>
-  <main class="md3-content">
-    <header class="md3-top-app-bar">
-      <h1 class="md3-top-app-bar__title" style="font: var(--md-sys-typescale-title-large)">
-        Page Title
-      </h1>
-    </header>
-    <div class="md3-body">
-      <!-- Content here -->
-    </div>
-  </main>
-</div>
-```
-
-```css
-.md3-app {
-  display: flex;
-  min-height: 100vh;
-  background: var(--md-sys-color-surface);
-  color: var(--md-sys-color-on-surface);
+```kotlin
+enum class Destination(val label: String, @DrawableRes val icon: Int) {
+    Home("Home", R.drawable.home),
+    Search("Search", R.drawable.search),
+    Settings("Settings", R.drawable.settings),
 }
 
-.md3-nav-rail {
-  width: 80px;
-  background: var(--md-sys-color-surface);
-  border-right: 1px solid var(--md-sys-color-outline-variant);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 12px;
-  gap: 12px;
-}
-
-.md3-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.md3-top-app-bar {
-  height: 64px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  background: var(--md-sys-color-surface);
-}
-
-.md3-body {
-  padding: 24px;
-  flex: 1;
-}
-
-/* Responsive: switch to bottom nav on compact */
-@media (max-width: 599px) {
-  .md3-app { flex-direction: column; }
-  .md3-nav-rail {
-    order: 1;
-    width: 100%;
-    flex-direction: row;
-    justify-content: center;
-    border-right: none;
-    border-top: 1px solid var(--md-sys-color-outline-variant);
-    padding: 0;
-  }
+@Composable
+fun AppShell(onCreate: () -> Unit) {
+    var current by rememberSaveable { mutableStateOf(Destination.Home) }
+    NavigationSuiteScaffold(
+        navigationItems = {
+            Destination.entries.forEach { destination ->
+                NavigationSuiteItem(
+                    selected = destination == current,
+                    onClick = { current = destination },
+                    icon = { Icon(painterResource(destination.icon), contentDescription = null) },
+                    label = { Text(destination.label) },
+                )
+            }
+        },
+        primaryActionContent = {
+            FloatingActionButton(onClick = onCreate) {
+                Icon(painterResource(R.drawable.edit), contentDescription = "Compose")
+            }
+        },
+    ) {
+        Screen(current)
+    }
 }
 ```
 
-### Card Grid
+For a web shell with the same behavior, see `references/navigation-patterns.md`.
+
+### Card Grid (web)
 
 ```html
 <div class="md3-card-grid">
@@ -468,7 +495,7 @@ Standard MD3 app with responsive navigation + top app bar + content area:
 .md3-card__media { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
 ```
 
-### Form Layout
+### Form Layout (web)
 
 ```html
 <form class="md3-form">
@@ -504,7 +531,9 @@ More patterns: `references/navigation-patterns.md`, `references/layout-and-respo
 
 **Never do these when implementing MD3:**
 
-- **Mix MD2 and MD3 libraries**: Don't use `@material/mdc-*` (MD2) alongside `@material/web` (MD3). They have incompatible APIs and styling.
+- **Mix MD2 and MD3 libraries**: Don't use `androidx.compose.material` next to `androidx.compose.material3`, or `@material/mdc-*` next to `@material/web`. The MD2 and MD3 themes do not share colors, type or shapes.
+- **Pick a component the spec has retired**: No segmented buttons, navigation drawers, bottom app bars or baseline 80dp bars in new UI. See the table in "Current Status".
+- **Invent APIs**: There is no `SplitButton` composable in 1.5.0 (use `SplitButtonLayout`), and no `md-button-group` or `md-extended-fab` element. Check the source when you are not sure.
 - **Hardcode colors**: Always use `var(--md-sys-color-*)` tokens, never raw hex/rgb values. Hardcoded colors break dynamic theming, dark mode, and contrast adjustment.
 - **Ignore tonal pairing**: Only combine colors in their intended pairs (e.g., `primary` + `on-primary`, `surface-container` + `on-surface`). Arbitrary pairings break contrast in dynamic color and high contrast modes.
 - **Use `outline` for dividers**: Use `outline-variant` for dividers. `outline` is for important boundaries like text field borders.
@@ -513,20 +542,25 @@ More patterns: `references/navigation-patterns.md`, `references/layout-and-respo
 - **Use shadows for elevation by default**: MD3 communicates elevation through tonal surface color, not shadows. Only add shadows when elements need extra separation from busy backgrounds.
 - **Apply frontend-design "avoid Roboto" rule**: On **Android**, **Roboto** is the default Material typeface; **web** often uses Roboto or Roboto Flex with MD3 tokens. Replace only when intentionally customizing the type scale.
 - **Assume SSR compatibility**: `@material/web` uses Web Components (custom elements) which require JavaScript to render. They won't produce meaningful HTML in SSR without additional hydration strategies.
-- **Ignore foldables and large screens**: MD3 is designed for all screen sizes. Don't ship phone-only layouts — use canonical layouts, multi-pane at 600dp+, and test on foldable/tablet emulators. Place no interactive content across the fold/hinge.
+- **Ignore foldables and large screens**: MD3 is designed for all screen sizes. Don't ship phone-only layouts — use canonical layouts, two panes at 840dp+, and test on foldable/tablet emulators. Place no interactive content across the fold/hinge.
 - **Stretch content to fill wide screens**: On Large (1200dp+) and Extra-large (1600dp+) windows, constrain content to a max width (840–1040dp). Endless-width text lines are unreadable.
 
 ## Platform Notes
 
 ### Flutter
+Flutter 3.50 deprecates `package:flutter/material.dart`. Material is now the separate package `material_ui`. To migrate a project, run `dart fix --apply --code=migrate_design_widgets` ([migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui)).
+
 ```dart
+import 'package:material_ui/material_ui.dart';
+
 MaterialApp(
   theme: ThemeData(
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6750A4)),
   ),
 );
 ```
+
+`useMaterial3` is `true` by default since Flutter 3.16. Set it only on older SDKs. For Expressive opt-in, see `references/theming-and-dynamic-color.md`.
 
 ### Jetpack Compose
 See **[Jetpack Compose (primary)](#jetpack-compose-primary)** above. Use `LocalContext.current` with `dynamicLightColorScheme` / `dynamicDarkColorScheme` only when `Build.VERSION.SDK_INT >= Build.VERSION_CODES.S` and dynamic color is enabled; otherwise supply static light/dark schemes.
@@ -535,31 +569,30 @@ See **[Jetpack Compose (primary)](#jetpack-compose-primary)** above. Use `LocalC
 | Concept | Web | Flutter | Compose |
 |---------|-----|---------|---------|
 | Filled button | `md-filled-button` | `FilledButton` | `Button` |
-| Outlined text field | `md-outlined-text-field` | `OutlinedTextField` | `OutlinedTextField` |
+| Outlined text field | `md-outlined-text-field` | `TextField` with `OutlineInputBorder` | `OutlinedTextField` |
 | FAB | `md-fab` | `FloatingActionButton` | `FloatingActionButton` |
-| Navigation bar | `md-navigation-bar` | `NavigationBar` | `NavigationBar` |
+| Navigation bar | `md-navigation-bar` (labs) | `NavigationBar` | `ShortNavigationBar` |
 | Switch | `md-switch` | `Switch` | `Switch` |
 
-## M3 Expressive (May 2025)
+## M3 Expressive
 
-The Expressive update adds visual richness while maintaining usability. **Availability differs by platform** — do not assume one stack implements everything.
+Expressive is an update to MD3, not a new version ("M4"). **Availability differs by platform**, so do not assume that one stack implements everything.
 
-| Capability | Jetpack Compose | Flutter | Web (`@material/web`) |
-|------------|-----------------|---------|------------------------|
-| Expressive layout scaffold / adaptive layout | Compose-first via Material3 adaptive APIs and window size classes | Use Flutter adaptive/layout primitives | CSS/container queries/manual layout; no Material Web parity |
-| 8dp spacing system | Use design tokens / `Dp` spacing constants; keep margins, padding, and gaps adaptive | Use theme spacing constants | CSS custom properties / design tokens |
-| Expressive lists, menus, search, search app bar | Primary target per current Material guidance; check BOM and opt-ins | Check current Flutter Material docs | Spec-aligned custom implementation; `@material/web` is maintenance-only |
-| Spring / motion physics | Supported in Material 3 (see `MotionScheme`, expressive APIs per BOM) | Varies by Flutter Material version | **Not** in Material Web; use easing/duration or custom motion |
-| Emphasized typography | Via theme / type scale | Via theme | Token/CSS only; no full Expressive component set |
-| Shape morphing | Compose-first in Google’s expressive rollout | Check current Flutter docs | **Not** in `@material/web` |
-| New button sizes (XS–XL), toggle | Follow Compose Material3 components | Follow Flutter MD3 | Height/CSS approximations only |
-| Extra corner tokens (e.g. large-increased) | `MaterialTheme.shapes` / tokens | Theme shapes | CSS `--md-sys-shape-*` |
-| 3 contrast levels | Scheme builders / system | Plugins / manual | `SchemeContent` contrast parameter in JS utilities |
-| Watches / XR form factors | Use Compose/Wear/XR-specific guidance where available | Platform-specific | Web/spatial UI custom implementation |
+| Capability | Compose (`material3` 1.5.0) | Flutter (`material_ui` 1.14.0) | Web (`@material/web` 2.5.0) |
+|------------|-----------------------------|--------------------------------|-----------------------------|
+| Motion springs | Stable: `MaterialTheme.motionScheme` | `Springs` constants; apply them yourself | No. Use easing/duration |
+| Emphasized typography | Stable: `titleLargeEmphasized`, etc. Needs `Typography(fontFamily = …)` in the theme | Opt in with `Typography.material2025` | CSS tokens only |
+| Button sizes, shape morph | Stable | Buttons, icon buttons, FAB: opt in with `StyleVariant.material3Expressive` | No |
+| Button group, split button, FAB menu, toolbars | Stable | No | No |
+| Loading indicator, `MaterialShapes` | Experimental | `LoadingIndicator`, `MaterialShapes` | No |
+| Expressive lists, menus, search | Stable (`AppBarWithSearch` is experimental) | No | No |
+| Expressive chips, text fields, time pickers; scroll field | Stable | No | No |
+| Flexible navigation bar, collapsed/expanded rail | Stable | No | No |
+| Contrast levels | Supply medium and high contrast schemes | `ColorScheme.fromSeed(contrastLevel: …)` | `contrastLevel` in the JS color utilities |
 
-**Web:** [Material Web is maintenance-only; M3 Expressive is not on Web](https://m3.material.io/develop/web). Use CSS easing/duration tokens as fallback for motion, not spring parity.
+**Flutter:** m3.material.io still says that Expressive is not available on Flutter. The `material_ui` changelog is ahead of that page, and support grows with each release. Check the changelog for your version.
 
-**Legacy easing/duration** remains valid for **transitions** (enter/exit/shared-axis) where the spec still references them; see the Motion table below.
+**Watch and XR:** use `androidx.wear.compose:compose-material3` (1.7.2 stable) for watches and `androidx.xr.compose.material3` (alpha) for XR. Do not ship a phone layout on either.
 
 ## MD3 Compliance Audit
 
@@ -575,11 +608,11 @@ When invoked with `audit` as the argument (e.g., `/material-3 audit`), or when a
 | **Color tokens** | **Web:** `--md-sys-color-*` / generated CSS. **Compose:** `MaterialTheme.colorScheme` roles (no arbitrary `Color(...)` for surfaces without reason). Proper tonal pairing (`onX` on `X`). Dark theme. **Flutter:** `ColorScheme` roles. |
 | **Typography** | MD3 type scale: **Compose** `MaterialTheme.typography`; **web** typescale tokens; correct roles (Display, Headline, Title, Body, Label). |
 | **Shape** | **Compose** `MaterialTheme.shapes` / component `Shape`; **web** `var(--md-sys-shape-*)`. Buttons: full; cards: medium; avoid magic numbers. |
-| **Elevation** | Tonal elevation (`Surface` tonal/shadow as appropriate). **Web:** hover/focus where relevant. |
-| **Components** | **Compose:** Material3 composables (`Button`, `Scaffold`, etc.). **Web:** `@material/web` or spec-aligned HTML/CSS. Correct variants. |
-| **Layout** | Canonical layouts; **Compose** window size class / adaptive APIs; readable max width on large widths; foldable hinge avoidance. |
-| **Navigation** | Bar / rail / drawer / drawers+**Compose** `NavHost` patterns per size class; predictive back where applicable. |
-| **Motion** | **Compose** `MotionScheme` / expressive APIs when used; transitions may still use easing/duration. **Web:** CSS motion tokens fallback. |
+| **Elevation** | Depth from surface container roles; shadows only over busy content. **Web:** hover/focus where relevant. |
+| **Components** | **Compose:** Material3 composables (`Button`, `Scaffold`, etc.). **Web:** `@material/web` or spec-aligned HTML/CSS. Correct variants. No retired components (see "Current Status") and no deprecated overloads. |
+| **Layout** | Canonical layouts; **Compose** `currentWindowAdaptiveInfoV2()` / adaptive scaffolds; list-detail and supporting-pane screens show one pane below 840dp and two or more above; a feed or a single-pane page is valid at any width with more columns or a readable max width; foldable hinge avoidance. |
+| **Navigation** | Bar on compact, collapsed rail on medium and up, expanded rail where space allows. **Compose:** `NavigationSuiteScaffold`, Navigation 3 or `NavHost`. Predictive back where applicable. |
+| **Motion** | **Compose** `MaterialTheme.motionScheme` instead of hand-tuned `tween`/`spring`; transitions may still use easing/duration. **Web:** CSS motion tokens fallback. |
 | **Accessibility** | MD3 roles help, but **verify contrast**: UI components often need **3:1** for large text/borders and **4.5:1** for normal text (WCAG 2.x). TalkBack/semantics (Compose), focus order, touch targets (~48dp). **Web:** ARIA, keyboard. |
 | **Theming** | **Compose:** `MaterialTheme` + light/dark/dynamic as designed. **Web:** CSS custom properties on `:root` or subtree. **Flutter:** `ThemeData` + `ColorScheme`. |
 
@@ -640,6 +673,15 @@ grep -rn '#[0-9a-fA-F]\{3,8\}' --include='*.css' --include='*.scss'
 
 # Compose: raw Color(...) audits (sample — tune for your codebase)
 grep -rn 'Color(0x' --include='*.kt'
+
+# Compose: Material 2 imports (androidx.compose.material, not material3)
+grep -rnE 'import androidx\.compose\.material\.' --include='*.kt' | grep -v 'material\.icons'
+
+# Compose: retired components and deprecated state helpers
+grep -rnE 'SegmentedButton|NavigationDrawer|(^|[^[:alnum:]])BottomAppBar\(|remember(Modal|Standard)BottomSheetState|currentWindowAdaptiveInfo\(' --include='*.kt'
+
+# Flutter: bundled Material library, deprecated in Flutter 3.50
+grep -rn 'package:flutter/material.dart' --include='*.dart'
 
 # MD2 on web
 grep -rn '@material/mdc-' --include='*.js' --include='*.ts'

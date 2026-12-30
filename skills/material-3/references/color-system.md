@@ -27,8 +27,8 @@ Three accent groups (primary, secondary, tertiary) each have 4 roles:
 
 **Usage guidance:**
 - **Primary**: Most prominent components — FABs, high-emphasis buttons, active states
-- **Secondary**: Less prominent components — filter chips, tonal buttons, selection states
-- **Tertiary**: Contrasting accents that balance primary/secondary — input fields, badges
+- **Secondary**: Less prominent components — filter chips, tonal buttons, selection states, the active navigation label
+- **Tertiary**: Contrasting accents that balance primary/secondary, for example vibrant menus (badges use `error`)
 
 ### Error Colors
 
@@ -126,8 +126,12 @@ MD3 generates colors from a **seed color** through the tonal palette system:
 | Surface Container Lowest | Neutral | 100 |
 | Surface Container High | Neutral | 92 |
 | Surface Container Highest | Neutral | 90 |
+| Surface Dim | Neutral | 87 |
+| Surface Bright | Neutral | 98 |
 | Outline | Neutral-Variant | 50 |
 | Outline Variant | Neutral-Variant | 80 |
+
+**On-container tones differ between tools.** In light schemes, Compose's static `lightColorScheme()` uses tone 10 for `onPrimaryContainer` and the other on-container roles. `material-color-utilities` 0.4.0 uses tone 30, which is more colorful. Both pass contrast. Do not mix values from the two sources in one theme.
 
 ### Tonal Value Mapping (Dark Scheme)
 
@@ -144,6 +148,8 @@ MD3 generates colors from a **seed color** through the tonal palette system:
 | Surface Container Lowest | Neutral | 4 |
 | Surface Container High | Neutral | 17 |
 | Surface Container Highest | Neutral | 22 |
+| Surface Dim | Neutral | 6 |
+| Surface Bright | Neutral | 24 |
 | Outline | Neutral-Variant | 60 |
 | Outline Variant | Neutral-Variant | 30 |
 
@@ -179,19 +185,12 @@ A seed color is extracted from in-app content (album art, book cover, etc.) to c
 
 ### Generating a Scheme with JavaScript
 
-```javascript
-import {
-  argbFromHex,
-  themeFromSourceColor,
-  applyTheme,
-} from '@material/material-color-utilities';
+Checked with `@material/material-color-utilities` 0.4.0.
 
-// Generate a theme from a seed color
-const theme = themeFromSourceColor(argbFromHex('#6750A4'));
-
-// Apply to the document
-applyTheme(theme, { target: document.body, dark: false });
-```
+- Use the `Scheme*` classes (next section). `themeFromSourceColor` and `applyTheme` still work, but their output has **no surface container roles**, so components fall back to wrong backgrounds.
+- `SchemeTonalSpot` is the usual choice, and close to what Android does with a wallpaper. Its primary is a softened version of the seed: `#6750A4` gives `#65558F`.
+- `SchemeContent` keeps the seed color in the scheme. Use it when the brand color must stay recognizable.
+- The package fails in plain Node (`ERR_MODULE_NOT_FOUND`), because some of its ES module imports have no file extension. It works with a bundler such as Vite or esbuild.
 
 ### Manual CSS Generation from Seed
 
@@ -232,6 +231,8 @@ function generateScheme(seedHex, isDark = false) {
     '--md-sys-color-surface-container-lowest': hexFromArgb(scheme.surfaceContainerLowest),
     '--md-sys-color-surface-container-high': hexFromArgb(scheme.surfaceContainerHigh),
     '--md-sys-color-surface-container-highest': hexFromArgb(scheme.surfaceContainerHighest),
+    '--md-sys-color-surface-dim': hexFromArgb(scheme.surfaceDim),
+    '--md-sys-color-surface-bright': hexFromArgb(scheme.surfaceBright),
     '--md-sys-color-outline': hexFromArgb(scheme.outline),
     '--md-sys-color-outline-variant': hexFromArgb(scheme.outlineVariant),
     '--md-sys-color-inverse-surface': hexFromArgb(scheme.inverseSurface),
@@ -263,9 +264,9 @@ const harmonized = Blend.harmonize(customColorArgb, primaryColorArgb);
 
 This shifts the custom color's hue slightly toward the scheme's primary, making it feel cohesive without losing its identity.
 
-## User-Controlled Contrast (May 2025)
+## User-Controlled Contrast
 
-MD3 now supports 3 contrast levels:
+MD3 supports 3 contrast levels:
 - **Standard** (0.0): Default contrast
 - **Medium** (0.5): Increased tonal distance between roles
 - **High** (1.0): Maximum tonal distance for vision accessibility
@@ -277,9 +278,12 @@ const scheme = new SchemeContent(hct, isDark, 1.0); // 1.0 = high contrast
 
 The contrast parameter adjusts the tonal distance between paired roles, increasing legibility without changing the overall color feel.
 
+- **Compose:** dynamic color follows the contrast setting of the system on Android 14 and later. For a brand theme, export the medium and high contrast schemes from Material Theme Builder and pick one from `UiModeManager.getContrast()`.
+- **Flutter:** `ColorScheme.fromSeed(seedColor: seed, contrastLevel: 1.0)`.
+
 ## Baseline Color Scheme (Default Values)
 
-The static baseline scheme for products not using dynamic color:
+The static baseline scheme for products not using dynamic color. These are the values of Compose's `lightColorScheme()` and `darkColorScheme()`:
 
 ### Light Theme
 ```css
