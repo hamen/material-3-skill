@@ -32,4 +32,15 @@ fi
 
 bash tests/plugin_layout_test.sh
 
+# Lint and format check for the shell scripts. mise.toml pins the versions.
+for tool in shellcheck shfmt; do
+  if ! "$tool" --version >/dev/null 2>&1; then
+    printf '%s is required to check the shell scripts (run: mise install)\n' "$tool" >&2
+    exit 1
+  fi
+done
+shell_files=(bin/ci .githooks/pre-push tests/*.sh)
+shellcheck "${shell_files[@]}"
+shfmt -i 2 -d "${shell_files[@]}"
+
 printf 'CI checks passed.\n'
