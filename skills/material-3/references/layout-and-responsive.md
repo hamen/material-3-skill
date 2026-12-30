@@ -472,12 +472,14 @@ The fold/hinge is a physical divider. Never place interactive content or critica
 **Flutter, `MediaQuery` and display features:**
 
 ```dart
-// import 'dart:ui' show DisplayFeatureType;
+// import 'dart:ui' show DisplayFeatureState, DisplayFeatureType;
 // import 'package:material_ui/material_ui.dart';
 Widget build(BuildContext context) {
   // Bounds are window coordinates, so this widget must fill the window
   final hinge = MediaQuery.displayFeaturesOf(context)
-      .where((f) => f.type == DisplayFeatureType.hinge || f.type == DisplayFeatureType.fold)
+      .where((f) =>
+          f.type == DisplayFeatureType.hinge ||
+          f.state == DisplayFeatureState.postureHalfOpened) // a flat fold is one screen
       .firstOrNull;
 
   if (hinge != null && hinge.bounds.height > hinge.bounds.width) {
@@ -495,9 +497,9 @@ Widget build(BuildContext context) {
     // Horizontal fold (tabletop): one pane above and one below the hinge
     return Column(
       children: [
-        SizedBox(height: hinge.bounds.top, child: const DetailPane()),
+        SizedBox(height: hinge.bounds.top, child: const ListPane()),
         SizedBox(height: hinge.bounds.height),
-        const Expanded(child: ListPane()),
+        const Expanded(child: DetailPane()),
       ],
     );
   }
@@ -525,6 +527,8 @@ fun PlayerScreen() {
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) // 840dp
     when {
         info.windowPosture.isTabletop -> TabletopPlayer() // video above the hinge, controls below
+        // Book posture: keep content off a separating hinge at any width
+        info.windowPosture.separatingVerticalHingeBounds.isNotEmpty() -> TwoColumns()
         isExpanded -> TwoColumns()
         else -> OneColumn()
     }
@@ -723,7 +727,7 @@ The three canonical layouts adapt naturally to foldables:
 When auditing, check these specific items:
 
 - [ ] Layout depends on the window width (`currentWindowAdaptiveInfoV2()`, `MediaQuery.sizeOf`, media or container queries), not on the device type
-- [ ] One pane below 840dp, two panes from 840dp, up to three at 1600dp
+- [ ] List-detail and supporting-pane screens: one pane below 840dp, two panes from 840dp, up to three at 1600dp
 - [ ] Navigation changes from bar to collapsed rail to expanded rail across breakpoints. No navigation drawer in new UI
 - [ ] Content has max-width constraint on large screens (not stretching to fill)
 - [ ] No critical content or interactive elements placed across a fold/hinge

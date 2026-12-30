@@ -21,6 +21,9 @@ The same **semantic roles** (primary, onSurface, surface containers, etc.) appea
 Wrap the app in one theme. Use dynamic color on **Android 12+ (API 31+)** when the user or product wants it. Otherwise use `lightColorScheme` / `darkColorScheme` with your roles, or the Kotlin that [Material Theme Builder](https://material-foundation.github.io/material-theme-builder/) generates.
 
 ```kotlin
+// Pass fontFamily: in 1.5.0 a plain Typography() gives the emphasized styles the normal weight
+private val AppTypography = Typography(fontFamily = FontFamily.SansSerif)
+
 @Composable
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -36,7 +39,11 @@ fun AppTheme(
         else -> expressiveLightColorScheme()
     }
     // Same as MaterialTheme, but defaults to the expressive motion scheme.
-    MaterialExpressiveTheme(colorScheme = colorScheme, content = content)
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        typography = AppTypography,
+        content = content,
+    )
 }
 ```
 
@@ -67,7 +74,7 @@ dart fix --apply --code=migrate_design_widgets
 
 If a dependency still uses the old library, wrap the app with `MaterialUiCompatibilityBridge` in `MaterialApp.builder` until that dependency moves. See the [migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui).
 
-Theme with dynamic color, a seed fallback, and Expressive buttons:
+Theme with dynamic color, a seed fallback, and Expressive buttons. It needs `dynamic_color` 2.0 or later, because 1.x returns the `ColorScheme` of the old library:
 
 ```dart
 import 'package:dynamic_color/dynamic_color.dart';

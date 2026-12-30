@@ -234,10 +234,12 @@ For the modal version, use `ModalWideNavigationRail` with the same items.
 ### Scroll Behavior
 
 ```javascript
-// Change the container color on scroll
+// Change the container color when content scrolls under the bar.
+// In the web shell below, .md3-main scrolls. If your page scrolls, use window and scrollY.
 const appBar = document.querySelector('.md3-top-app-bar');
-window.addEventListener('scroll', () => {
-  appBar.classList.toggle('md3-top-app-bar--scrolled', window.scrollY > 0);
+const scroller = document.querySelector('.md3-main');
+scroller.addEventListener('scroll', () => {
+  appBar.classList.toggle('md3-top-app-bar--scrolled', scroller.scrollTop > 0);
 });
 ```
 
@@ -350,6 +352,7 @@ One `<nav>` with one list of links. CSS turns it into a bar, a collapsed rail or
 }
 
 .md3-main { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+.md3-main > .md3-top-app-bar { position: sticky; top: 0; z-index: 1; }
 .md3-body { padding: 16px; }
 
 /* Compact: navigation bar */

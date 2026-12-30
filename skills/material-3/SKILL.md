@@ -145,7 +145,7 @@ Full details: `references/typography-and-shape.md`
 | `full` | 9999px | Buttons, badges, search bar, selected expressive chips, expressive text fields |
 
 ### Spacing Tokens
-The spacing scale starts at `space100` = 8dp: `space50` 4dp, `space100` 8dp, `space150` 12dp, `space200` 16dp, `space300` 24dp, `space400` 32dp, `space600` 48dp. Full scale: `references/layout-and-responsive.md`. Compose `material3` 1.5.0 has no public spacing API, so define the values once in your theme.
+The spacing scale is based on `space100` = 8dp: `space50` 4dp, `space100` 8dp, `space150` 12dp, `space200` 16dp, `space300` 24dp, `space400` 32dp, `space600` 48dp. Full scale: `references/layout-and-responsive.md`. Compose `material3` 1.5.0 has no public spacing API, so define the values once in your theme.
 
 ### Elevation Levels
 | Level | DP | Use |
@@ -207,7 +207,7 @@ Compose names are from `material3` 1.5.0. **(exp)** = still needs an opt-in. **(
 | Side sheet | — | — | Standard, modal. Build with a pane or `Surface` |
 | Divider | `HorizontalDivider`, `VerticalDivider` | `md-divider` | Full-width, inset |
 | Checkbox | `Checkbox`, `TriStateCheckbox` | `md-checkbox` | |
-| Chips | `FilterChip`, `InputChip`; † `AssistChip`, `SuggestionChip` | `md-chip-set`, `md-filter-chip`, `md-input-chip`, `md-assist-chip`, `md-suggestion-chip` | Expressive: filter and input only |
+| Chips | `FilterChip`, `InputChip`; † `AssistChip`, `SuggestionChip` | `md-chip-set`, `md-filter-chip`, `md-input-chip`; † `md-assist-chip`, `md-suggestion-chip` | Expressive: filter and input only |
 | Date picker | `DatePicker`, `DateRangePicker`, `DatePickerDialog` | — | Docked, modal, range |
 | Time picker | `TimePicker`, `TimeInput`, `TimeScroll`, `TimePickerDialog` | — | Dial (modal), input, scroll (inline) |
 | Scroll field | `ScrollField` | — | Small, medium, large; finite or looping |
@@ -238,10 +238,16 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
+    // Window information, and panes with Navigation 3
+    implementation("androidx.compose.material3.adaptive:adaptive")
+    implementation("androidx.compose.material3.adaptive:adaptive-navigation3")
 }
 ```
 
 ```kotlin
+// Pass fontFamily: in 1.5.0 a plain Typography() gives the emphasized styles the normal weight
+private val AppTypography = Typography(fontFamily = FontFamily.SansSerif)
+
 @Composable
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -257,7 +263,11 @@ fun AppTheme(
         else -> expressiveLightColorScheme()
     }
     // Same as MaterialTheme, but defaults to the expressive motion scheme.
-    MaterialExpressiveTheme(colorScheme = colorScheme, content = content)
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        typography = AppTypography,
+        content = content,
+    )
 }
 ```
 
@@ -571,7 +581,7 @@ Expressive is an update to MD3, not a new version ("M4"). **Availability differs
 | Capability | Compose (`material3` 1.5.0) | Flutter (`material_ui` 1.14.0) | Web (`@material/web` 2.5.0) |
 |------------|-----------------------------|--------------------------------|-----------------------------|
 | Motion springs | Stable: `MaterialTheme.motionScheme` | `Springs` constants; apply them yourself | No. Use easing/duration |
-| Emphasized typography | Stable: `titleLargeEmphasized`, etc. | Opt in with `Typography.material2025` | CSS tokens only |
+| Emphasized typography | Stable: `titleLargeEmphasized`, etc. Needs `Typography(fontFamily = …)` in the theme | Opt in with `Typography.material2025` | CSS tokens only |
 | Button sizes, shape morph | Stable | Buttons, icon buttons, FAB: opt in with `StyleVariant.material3Expressive` | No |
 | Button group, split button, FAB menu, toolbars | Stable | No | No |
 | Loading indicator, `MaterialShapes` | Experimental | `LoadingIndicator`, `MaterialShapes` | No |
@@ -600,7 +610,7 @@ When invoked with `audit` as the argument (e.g., `/material-3 audit`), or when a
 | **Shape** | **Compose** `MaterialTheme.shapes` / component `Shape`; **web** `var(--md-sys-shape-*)`. Buttons: full; cards: medium; avoid magic numbers. |
 | **Elevation** | Depth from surface container roles; shadows only over busy content. **Web:** hover/focus where relevant. |
 | **Components** | **Compose:** Material3 composables (`Button`, `Scaffold`, etc.). **Web:** `@material/web` or spec-aligned HTML/CSS. Correct variants. No retired components (see "Current Status") and no deprecated overloads. |
-| **Layout** | Canonical layouts; **Compose** `currentWindowAdaptiveInfoV2()` / adaptive scaffolds; one pane below 840dp, two or more above; readable max width on large widths; foldable hinge avoidance. |
+| **Layout** | Canonical layouts; **Compose** `currentWindowAdaptiveInfoV2()` / adaptive scaffolds; list-detail and supporting-pane screens show one pane below 840dp and two or more above; a feed or a single-pane page is valid at any width with more columns or a readable max width; foldable hinge avoidance. |
 | **Navigation** | Bar on compact, collapsed rail on medium and up, expanded rail where space allows. **Compose:** `NavigationSuiteScaffold`, Navigation 3 or `NavHost`. Predictive back where applicable. |
 | **Motion** | **Compose** `MaterialTheme.motionScheme` instead of hand-tuned `tween`/`spring`; transitions may still use easing/duration. **Web:** CSS motion tokens fallback. |
 | **Accessibility** | MD3 roles help, but **verify contrast**: UI components often need **3:1** for large text/borders and **4.5:1** for normal text (WCAG 2.x). TalkBack/semantics (Compose), focus order, touch targets (~48dp). **Web:** ARIA, keyboard. |
@@ -668,7 +678,7 @@ grep -rn 'Color(0x' --include='*.kt'
 grep -rnE 'import androidx\.compose\.material\.' --include='*.kt' | grep -v 'material\.icons'
 
 # Compose: retired components and deprecated state helpers
-grep -rnE 'SegmentedButton|NavigationDrawer|\bBottomAppBar\(|rememberModalBottomSheetState|currentWindowAdaptiveInfo\(' --include='*.kt'
+grep -rnE 'SegmentedButton|NavigationDrawer|(^|[^[:alnum:]])BottomAppBar\(|remember(Modal|Standard)BottomSheetState|currentWindowAdaptiveInfo\(' --include='*.kt'
 
 # Flutter: bundled Material library, deprecated in Flutter 3.50
 grep -rn 'package:flutter/material.dart' --include='*.dart'

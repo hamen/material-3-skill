@@ -46,6 +46,8 @@ Use them for selected states, unread or important content, main actions, and hea
 | Flutter (`material_ui` 1.14.0) | `Typography.material2025`, then the emphasized `TextTheme` styles |
 | Web | Set the weight token yourself |
 
+**In `material3` 1.5.0, build the theme with `Typography(fontFamily = …)`.** A plain `Typography()`, also the default of both themes, copies the baseline styles into the emphasized ones, so `titleMediumEmphasized` looks the same as `titleMedium`. `FontFamily.SansSerif` keeps the default typeface.
+
 ```kotlin
 Text(
     text = "Unread",

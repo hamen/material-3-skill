@@ -119,7 +119,10 @@ md-filled-button.medium { --md-filled-button-container-height: 56px; }
 @Composable
 fun ViewPicker(selected: Int, onSelect: (Int) -> Unit) {
     val options = listOf("Day", "Week", "Month")
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+    Row(
+        modifier = Modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
         options.forEachIndexed { index, label ->
             ToggleButton(
                 checked = index == selected,
@@ -136,7 +139,7 @@ fun ViewPicker(selected: Int, onSelect: (Int) -> Unit) {
 }
 ```
 
-The role above is for single choice. For multiple choice, set `Role.Checkbox`. The standard `ButtonGroup` takes an `overflowIndicator` and moves items that do not fit into a menu.
+The role above is for single choice. For multiple choice, set `Role.Checkbox` and remove `selectableGroup()`. The standard `ButtonGroup` takes an `overflowIndicator` and moves items that do not fit into a menu.
 
 ### Split Button
 **Compose**: `SplitButtonLayout` with `SplitButtonDefaults.LeadingButton` / `TrailingButton` (also tonal, elevated, outlined) | **Web**: no element
@@ -207,20 +210,27 @@ FloatingActionButtonMenu(
     expanded = expanded,
     button = {
         ToggleFloatingActionButton(checked = expanded, onCheckedChange = { expanded = it }) {
-            Icon(
-                painterResource(if (checkedProgress > 0.5f) R.drawable.close else R.drawable.add),
-                contentDescription = if (expanded) "Close menu" else "Create",
-            )
+            // checkedProgress and animateIcon come from the scopes of this lambda and the defaults
+            val icon by remember {
+                derivedStateOf { if (checkedProgress > 0.5f) R.drawable.close else R.drawable.add }
+            }
+            with(ToggleFloatingActionButtonDefaults) {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = if (expanded) "Close menu" else "Create",
+                    modifier = Modifier.animateIcon({ checkedProgress }),
+                )
+            }
         }
     },
 ) {
     FloatingActionButtonMenuItem(
-        onClick = onNewMail,
+        onClick = { expanded = false; onNewMail() },
         icon = { Icon(painterResource(R.drawable.mail), contentDescription = null) },
         text = { Text("Mail") },
     )
     FloatingActionButtonMenuItem(
-        onClick = onNewEvent,
+        onClick = { expanded = false; onNewEvent() },
         icon = { Icon(painterResource(R.drawable.edit), contentDescription = null) },
         text = { Text("Event") },
     )
@@ -539,6 +549,7 @@ fun FilterSheet(onDismiss: () -> Unit) {
 ## Input
 
 ### Checkbox
+**Compose**: `Checkbox`, `TriStateCheckbox`
 **Element**: `md-checkbox` | **Import**: `@material/web/checkbox/checkbox.js`
 
 | Attribute | Type | Description |
@@ -656,6 +667,7 @@ For vibrant colors, pass `containerColor = MenuDefaults.groupVibrantContainerCol
 ```
 
 ### Radio Button
+**Compose**: `RadioButton`; put `Modifier.selectableGroup()` on the parent
 **Element**: `md-radio` | **Import**: `@material/web/radio/radio.js`
 
 ```html

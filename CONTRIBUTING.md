@@ -22,7 +22,7 @@ Do **not** claim a feature is “available everywhere.” Use the **platform mat
 - **Retired components:** do not recommend a component that m3.material.io marks as no longer recommended. The list is in SKILL.md, "Current Status".
 - **Dynamic color from wallpaper:** Android 12+ (API 31+) for system wallpaper schemes — not a generic browser feature.
 - **Contrast:** MD3 roles help; still distinguish **UI component** contrast (often 3:1) vs **body text** (typically 4.5:1) per WCAG — see audit wording in [SKILL.md](skills/material-3/SKILL.md).
-- **Shape and size:** Keep corner tokens and component sizes consistent across [SKILL.md](skills/material-3/SKILL.md) and [references/typography-and-shape.md](skills/material-3/references/typography-and-shape.md).
+- **Shape and size:** Keep corner tokens and component sizes consistent across [SKILL.md](skills/material-3/SKILL.md), [references/typography-and-shape.md](skills/material-3/references/typography-and-shape.md) and [references/component-catalog.md](skills/material-3/references/component-catalog.md).
 - **Tonal palettes:** Do not reintroduce a wrong count for palette stops; see [references/color-system.md](skills/material-3/references/color-system.md).
 
 ## Where to edit
