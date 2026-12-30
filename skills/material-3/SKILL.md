@@ -151,7 +151,7 @@ The spacing scale starts at `space100` = 8dp: `space50` 4dp, `space100` 8dp, `sp
 | Level | DP | Use |
 |-------|-----|-----|
 | 0 | 0dp | Most components at rest |
-| 1 | 1dp | Elevated cards and buttons, bottom sheets |
+| 1 | 1dp | Elevated cards and buttons, modal bottom sheets |
 | 2 | 3dp | Menus, navigation bar, scrolled app bar |
 | 3 | 6dp | FAB, dialogs, date and time pickers |
 | 4 | 8dp | Hover and focus increase only |

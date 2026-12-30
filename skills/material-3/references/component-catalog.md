@@ -8,7 +8,7 @@ Compose snippets on this page compile against `material3` 1.5.0 (BOM `2026.12.00
 
 - **No longer recommended by the spec:** segmented buttons, navigation drawers, bottom app bars, baseline navigation bars and rails, medium and large app bars, small and surface-colored FABs, assist and suggestion chips. Each section names the replacement.
 - **Web:** `@material/web` is in maintenance mode and has no supported Expressive components. Elements marked *(labs)* are experiments that can change in any release.
-- **Shapes parameter:** in Compose, passing `shapes = …` (plural) selects the expressive version of a component. It morphs when pressed or selected. The overload with `shape = …` keeps the baseline look.
+- **Shapes parameter:** in Compose, passing `shapes = …` (plural) selects the expressive version of a component. It morphs when pressed or selected. The overload with `shape = …` keeps the baseline look. Text fields are the exception: they have no `shapes`, so set the expressive style with `shape` and `colors`.
 
 ## Actions
 
@@ -157,6 +157,7 @@ SplitButtonLayout(
         }
     },
 )
+// While menuOpen is true, show a menu with the alternatives (see Menu)
 ```
 
 ### FAB (Floating Action Button)
@@ -485,7 +486,7 @@ Two types:
 **A11y**: Dialog traps focus automatically. Use `slot="headline"` for accessible title.
 
 ### Bottom Sheet
-**Compose**: `ModalBottomSheet`, `BottomSheetScaffold` (experimental) | **Web**: no element
+**Compose**: `ModalBottomSheet`, `BottomSheetScaffold` (experimental). `ModalBottomSheet` opens itself when it enters the composition | **Web**: no element
 Two variants: Standard (persistent, coexists with content) and Modal (blocks interaction, has scrim).
 
 Use `rememberBottomSheetState`. `rememberModalBottomSheetState(skipPartiallyExpanded)` is deprecated; list the allowed values instead. A short sheet no longer drops the half-open stop by itself, so leave `PartiallyExpanded` out when you do not want it.
@@ -500,9 +501,13 @@ fun FilterSheet(onDismiss: () -> Unit) {
     )
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Button(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }) {
-            Text("Apply")
-        }
+        Button(
+            onClick = {
+                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                    if (!sheetState.isVisible) onDismiss()
+                }
+            },
+        ) { Text("Apply") }
     }
 }
 ```

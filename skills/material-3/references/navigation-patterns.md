@@ -21,14 +21,14 @@ Checked against `material3` 1.5.0, `material3.adaptive` 1.3.0 and Navigation 3 1
 Add `androidx.navigation3:navigation3-ui` and `androidx.compose.material3.adaptive:adaptive-navigation3`. The scene strategy shows both panes when there is room and one pane when there is not. The back stack does not change.
 
 ```kotlin
-data object Inbox
-data class Message(val id: String)
+@Serializable data object Inbox : NavKey
+@Serializable data class Message(val id: String) : NavKey
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun MailNavigation() {
-    val backStack = remember { mutableStateListOf<Any>(Inbox) }
-    val listDetail = rememberListDetailSceneStrategy<Any>()
+    val backStack = rememberNavBackStack(Inbox) // survives rotation and process death
+    val listDetail = rememberListDetailSceneStrategy<NavKey>()
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -51,7 +51,7 @@ fun MailNavigation() {
 
 - The strategy opens two panes from expanded width (840dp). To allow two panes at medium width for low-density content, pass a different `directive`.
 - `NavDisplay` supports predictive back.
-- To keep the back stack after process death, make the keys `@Serializable` `NavKey` types and use `rememberNavBackStack`.
+- `@Serializable` needs the Kotlin serialization Gradle plugin. Do not hold the back stack in a plain `remember`: a rotation would reset it.
 
 ---
 
@@ -64,7 +64,7 @@ How many primary destinations?
 ├── 2 → Primary tabs
 ├── 3–5
 │   ├── Compact (<600dp) → Navigation bar
-│   ├── Medium (600–839dp) → Collapsed rail, or navigation bar with horizontal items
+│   ├── Medium (600–839dp) → Collapsed rail (default). A navigation bar with horizontal items is also allowed
 │   ├── Expanded (840–1199dp) → Collapsed rail
 │   └── Large and extra-large (1200dp+) → Expanded rail
 ├── 6–7

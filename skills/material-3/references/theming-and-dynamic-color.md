@@ -40,7 +40,7 @@ fun AppTheme(
 }
 ```
 
-**`MaterialExpressiveTheme` or `MaterialTheme`?** Both are stable in `material3` 1.5.0 and take the same parameters. `MaterialExpressiveTheme` defaults to the expressive motion scheme and `expressiveLightColorScheme()`. That color default is light even in dark mode, so always pass a `colorScheme`. `MaterialTheme` keeps the standard motion scheme and the baseline colors. Neither one switches component styles: you opt in to those per component, for example with `shapes = ButtonDefaults.shapes()`.
+**`MaterialExpressiveTheme` or `MaterialTheme`?** Both are stable in `material3` 1.5.0 and take the same parameters. `MaterialExpressiveTheme` defaults to the expressive motion scheme and `expressiveLightColorScheme()`. That color default is light even in dark mode, so always pass a `colorScheme`. There is no `expressiveDarkColorScheme()`; the Compose docs pair it with `darkColorScheme()`. `MaterialTheme` keeps the standard motion scheme and the baseline colors. Neither one switches component styles: you opt in to those per component, for example with `shapes = ButtonDefaults.shapes()`.
 
 For a brand theme, set every role. A role that you leave out keeps its baseline purple value:
 
@@ -377,7 +377,7 @@ md-filled-button {
   --md-filled-button-label-text-color: var(--md-sys-color-on-tertiary);
 }
 
-/* Override text field shape */
+/* Override text field shape (the expressive look; the default is extra-small) */
 md-outlined-text-field {
   --md-outlined-text-field-container-shape: var(--md-sys-shape-corner-full);
 }

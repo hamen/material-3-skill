@@ -473,7 +473,9 @@ The fold/hinge is a physical divider. Never place interactive content or critica
 
 ```dart
 // import 'dart:ui' show DisplayFeatureType;
+// import 'package:material_ui/material_ui.dart';
 Widget build(BuildContext context) {
+  // Bounds are window coordinates, so this widget must fill the window
   final hinge = MediaQuery.displayFeaturesOf(context)
       .where((f) => f.type == DisplayFeatureType.hinge || f.type == DisplayFeatureType.fold)
       .firstOrNull;
@@ -485,6 +487,17 @@ Widget build(BuildContext context) {
         SizedBox(width: hinge.bounds.left, child: const ListPane()),
         SizedBox(width: hinge.bounds.width),
         const Expanded(child: DetailPane()),
+      ],
+    );
+  }
+
+  if (hinge != null) {
+    // Horizontal fold (tabletop): one pane above and one below the hinge
+    return Column(
+      children: [
+        SizedBox(height: hinge.bounds.top, child: const DetailPane()),
+        SizedBox(height: hinge.bounds.height),
+        const Expanded(child: ListPane()),
       ],
     );
   }
@@ -610,7 +623,7 @@ For tablets, Chromebooks, desktop, and large foldables (Expanded, Large, Extra-l
 
 **Flutter, adaptive navigation:**
 
-`material_ui` 1.14.0 has the baseline rail and bar only. `extended: true` is the closest match for the expanded rail.
+Import `package:material_ui/material_ui.dart`. Version 1.14.0 has the baseline rail and bar only. `extended: true` is the closest match for the expanded rail.
 
 ```dart
 const destinations = [
