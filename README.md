@@ -1,6 +1,6 @@
 # Material Design 3 Skill
 
-**Version 1.1.1 · released 2026-06-29** — Fixes Claude Code installation by shipping a plugin marketplace manifest; documents the working install commands.
+**Version 1.2.0 · released 2026-12-30**: refreshed for Q4 2026 (Compose Material 3 1.5.0, Flutter 3.50, `@material/web` 2.5.0).
 
 A comprehensive skill for AI coding assistants that can load `SKILL.md` files, covering Google's [Material Design 3](https://m3.material.io/) (Material You) UI system.
 
@@ -9,6 +9,27 @@ A comprehensive skill for AI coding assistants that can load `SKILL.md` files, c
 ---
 
 ## What's new
+
+### 1.2.0 — 2026-12-30
+
+**Updated: Material 3 as of Q4 2026.**
+
+- **Compose Material 3 1.5.0**: most Expressive components are stable. The skill lists what still needs an opt-in, what is deprecated, and the replacement for each. Compose Material 2 is deprecated and Material Views are in maintenance mode.
+- **New components and styles**: scroll field, and the 2026 expressive styles for text fields, filter and input chips, time pickers, lists, menus and search.
+- **Retired components**: segmented buttons, navigation drawers, bottom app bars, the 80dp navigation bar and others. Decision trees, layouts and the audit now use the replacements.
+- **Adaptive layout**: two panes start at 840dp, `currentWindowAdaptiveInfoV2()`, Navigation 3 scenes, spacing tokens, and desktop input guidance.
+- **Flutter**: Material is now the separate `material_ui` package, with opt-in Expressive buttons.
+
+**Fixed**
+
+- Button heights for the M, L and XL sizes are 56, 96 and 136dp.
+- `md-button-group`, `md-extended-fab` and several import paths never existed in `@material/web`. They are gone, and experimental `labs` elements are labeled.
+- Corner tokens for text fields, menus and chips now agree in every file and match the component tokens.
+- Tonal elevation: the skill no longer teaches the old primary-color overlay.
+
+The Kotlin snippets with Material 3 APIs were compiled against BOM `2026.12.00`, and the Flutter theme, shell and foldable snippets were analyzed with `material_ui` 1.14.0. Web elements, attributes and imports were checked against the 2.5.0 package.
+
+Read the full release notes: [v1.2.0](https://github.com/hamen/material-3-skill/releases/tag/v1.2.0).
 
 ### 1.1.1 — 2026-06-29
 
@@ -65,19 +86,19 @@ Read the full release notes: [v1.0.0](https://github.com/hamen/material-3-skill/
 
 - Guides AI coding assistants in generating **MD3-compliant UI** with correct design tokens, components, theming, layout, and accessibility
 - **Primary focus: Jetpack Compose** — `MaterialTheme`, Material 3 composables, adaptive layouts, edge-to-edge/insets, and current Compose Material3 patterns
-- Also covers **Flutter** (`useMaterial3`, `ColorScheme.fromSeed`, etc.) at a secondary level
+- Also covers **Flutter** (`material_ui`, `ColorScheme.fromSeed`, etc.) at a secondary level
 - **Web (`@material/web`)** is documented as a **limited** path: [Material Web is in maintenance mode](https://m3.material.io/develop/web) and **M3 Expressive is not implemented on Web**; use tokens and components knowing the ecosystem is not receiving active feature work
 - Covers **30+ components** with Compose-oriented mappings plus web element names where applicable, attributes, and examples in `skills/material-3/references/component-catalog.md`
 - Includes an **MD3 compliance audit** mode that scores apps across 10 categories (works for Compose/Kotlin, Flutter/Dart, and web/CSS)
-- Covers **M3 Expressive** plus the **Google I/O 2026** layout/component updates — see [SKILL.md](skills/material-3/SKILL.md), [layout-and-responsive.md](skills/material-3/references/layout-and-responsive.md), and [typography-and-shape.md](skills/material-3/references/typography-and-shape.md)
+- Covers **M3 Expressive** with a per-platform support table, current as of Q4 2026: see [SKILL.md](skills/material-3/SKILL.md), [layout-and-responsive.md](skills/material-3/references/layout-and-responsive.md), and [typography-and-shape.md](skills/material-3/references/typography-and-shape.md)
 
 ## Platform support
 
 | Platform | Role in this skill | Notes |
 |----------|---------------------|--------|
-| **Jetpack Compose** | **Primary** | Best match for current Material 3 implementation APIs, Expressive motion where available, adaptive navigation |
-| **Flutter** | Secondary | `ThemeData(useMaterial3: true)`, `ColorScheme.fromSeed`, community packages for dynamic color |
-| **Web** | Limited | `@material/web` + CSS custom properties; maintenance mode; no full Expressive parity |
+| **Jetpack Compose** | **Primary** | `material3` 1.5.0: Expressive components, motion scheme, adaptive navigation and panes |
+| **Flutter** | Secondary | `material_ui` 1.14.0, `ColorScheme.fromSeed`, `dynamic_color`; Expressive is opt-in for buttons and FABs |
+| **Web** | Limited | `@material/web` 2.5.0 + CSS custom properties; maintenance mode; no supported Expressive components |
 
 ## How this skill was built
 
@@ -88,7 +109,8 @@ This skill was created collaboratively between a human and an AI coding agent. T
 Design token values, component specs, layout breakpoints, color roles, typography scales, and implementation patterns were gathered from:
 
 - **[m3.material.io](https://m3.material.io/)** — Google's official Material Design 3 documentation
-- **[What’s new at Google I/O 2026](https://m3.material.io/blog/whats-new-at-io26)** — Expressive layout, spacing, lists, menus, search, watch/XR, and Compose-first Android updates
+- **[Material 2026 Wrapped](https://m3.material.io/blog/2026-wrapped)**, **[Compose Material 3 1.5.0 is stable](https://m3.material.io/blog/compose-material-3-is-stable)** and **[What’s new at Google I/O 2026](https://m3.material.io/blog/whats-new-at-io26)**
+- **Published source code** of `material3` 1.5.0, `material3.adaptive` 1.3.0, `material_ui` 1.14.0 and `material-color-utilities` 0.4.0 — used to check signatures, token values and deprecations
 - **[Android Developers — Material Design 3 in Compose](https://developer.android.com/develop/ui/compose/designsystems/material3)** and **AndroidX Compose Material3** API references
 - **Model training data** — publicly available Material Design documentation, Flutter and Jetpack Compose documentation, `@material/web` references, and community guides
 - **[@material/web](https://github.com/material-components/material-web)** — used to verify web component element names, attributes, and import paths where web guidance is included
