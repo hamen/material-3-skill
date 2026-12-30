@@ -30,15 +30,28 @@ MD3 uses 15 baseline styles + 15 emphasized styles organized in 5 categories (Di
 
 #### Emphasized Type Styles (Expressive Update)
 
-The 15 emphasized styles mirror the baseline scale but with **higher weight** and minor adjustments. Use for:
-- Selected/active states in components
-- Primary action buttons
-- Headlines needing emphasis
-- Unread/important content
+The 15 emphasized styles mirror the baseline scale with a **higher weight**. Size and line height stay the same:
 
-To use: swap the baseline token for the emphasized version:
-- Baseline: `md.sys.typescale.display-large`
-- Emphasized: `md.sys.typescale.emphasized.display-large`
+| Styles | Baseline weight | Emphasized weight |
+|--------|-----------------|-------------------|
+| Display, Headline, Title Large, Body | 400 | 500 |
+| Title Medium, Title Small, Label | 500 | 700 |
+
+Use them for selected states, unread or important content, main actions, and headlines that need more weight.
+
+| Stack | How |
+|-------|-----|
+| Tokens | `md.sys.typescale.display-large` → `md.sys.typescale.emphasized.display-large` |
+| Compose (stable) | `MaterialTheme.typography.titleMediumEmphasized` |
+| Flutter (`material_ui` 1.14.0) | `Typography.material2025`, then the emphasized `TextTheme` styles |
+| Web | Set the weight token yourself |
+
+```kotlin
+Text(
+    text = "Unread",
+    style = MaterialTheme.typography.titleMediumEmphasized,
+)
+```
 
 ### CSS Custom Properties
 
@@ -99,7 +112,19 @@ MD3 uses two typeface roles:
 - **Brand**: Used for Display and Headline styles (expression-focused)
 - **Plain**: Used for Title, Body, and Label styles (readability-focused)
 
-Both default to Roboto. To customize:
+Both default to Roboto. In Compose, one parameter sets the font for all 30 styles:
+
+```kotlin
+val brandTypography = Typography(
+    fontFamily = FontFamily( // applies to every style, emphasized ones included
+        Font(R.font.brand_regular, FontWeight.Normal),
+        Font(R.font.brand_medium, FontWeight.Medium),
+        Font(R.font.brand_bold, FontWeight.Bold),
+    ),
+)
+```
+
+On the web:
 
 ```css
 :root {
@@ -163,15 +188,15 @@ Examples: 10sp = 0.625rem, 12sp = 0.75rem, 14sp = 0.875rem, 16sp = 1rem, 24sp = 
 | Token | Value (dp) | Value (px/CSS) | Default components |
 |-------|-----------|----------------|-------------------|
 | `none` | 0 | 0px | — |
-| `extra-small` | 4 | 4px | Snackbar |
-| `small` | 8 | 8px | Text fields, menus, chips |
-| `medium` | 12 | 12px | Cards |
-| `large` | 16 | 16px | FAB, extended FAB, nav drawer |
-| `large-increased` | 20 | 20px | (Expressive update) |
-| `extra-large` | 28 | 28px | Dialogs, bottom sheets, side sheets |
+| `extra-small` | 4 | 4px | Snackbar, plain tooltip, baseline text fields and menus |
+| `small` | 8 | 8px | Chips |
+| `medium` | 12 | 12px | Cards, rich tooltip, expressive chips (unselected) |
+| `large` | 16 | 16px | FAB, small extended FAB, side sheets, expressive menus and lists |
+| `large-increased` | 20 | 20px | Medium FAB |
+| `extra-large` | 28 | 28px | Dialogs, date and time pickers, bottom sheets, large FAB |
 | `extra-large-increased` | 32 | 32px | (Expressive update) |
 | `extra-extra-large` | 48 | 48px | (Expressive update) |
-| `full` | — | 9999px | Buttons, badges, pills, sliders |
+| `full` | — | 9999px | Buttons, badges, sliders, search bar, expressive text fields, selected expressive chips |
 
 ### CSS Custom Properties
 
@@ -194,17 +219,25 @@ Examples: 10sp = 0.625rem, 12sp = 0.75rem, 14sp = 0.875rem, 16sp = 1rem, 24sp = 
 
 | Component | Default Shape Token |
 |-----------|-------------------|
-| Buttons (all types) | `full` |
-| FAB | `large` |
-| Extended FAB | `large` |
+| Buttons (all types), round | `full` |
+| Buttons, square | `medium` (XS, S), `large` (M), `extra-large` (L, XL) |
+| Buttons, pressed | `small` (XS, S), `medium` (M), `large` (L, XL) |
+| FAB, small extended FAB | `large` |
+| Medium FAB / large FAB | `large-increased` / `extra-large` |
 | Icon button | `full` |
-| Chips | `small` |
+| Chips, baseline | `small` |
+| Filter and input chips, expressive | `medium`; `full` when selected |
 | Cards | `medium` |
 | Dialogs | `extra-large` |
-| Text fields | `small` (top corners) |
-| Menus | `small` |
-| Navigation drawer | `large` (end corners) |
+| Filled text field, baseline | `extra-small` (top corners) |
+| Outlined text field, baseline | `extra-small` |
+| Text fields, expressive | `full` |
+| Menu, baseline | `extra-small` |
+| Menu, expressive | `large` |
+| List, expressive | `large` container; items `extra-small`, `large` when selected or pressed |
+| Modal expanded rail | `large` |
 | Bottom sheets | `extra-large` (top corners) |
+| Side sheets, modal | `large` (corners next to the content) |
 | Snackbar | `extra-small` |
 | Badges | `full` |
 | Sliders (handle) | `full` |
@@ -219,7 +252,9 @@ In the M3 Expressive update, components can morph between shapes on interaction:
 - Selected states can change shape
 - Loading indicators use shape morphing to show progress
 
-**Platform notes**: Shape morphing is **not** in `@material/web` ([Material Web is maintenance-only; Expressive not on Web](https://m3.material.io/develop/web)). **Jetpack Compose** is where Google documents expressive shape/motion behavior for Android. **Flutter:** check current Material 3 / expressive docs for your SDK. **Web:** approximate with CSS transitions on `border-radius`.
+**Compose:** pass `shapes = …` (plural) to a component to get the morph, for example `Button(onClick, shapes = ButtonDefaults.shapes())`. The 35 decorative shapes are in `MaterialShapes`. Converting them with `toShape()` still needs `ExperimentalMaterial3ExpressiveApi`.
+**Flutter:** `MaterialShapes` and `MaterialShapeBorder` in `material_ui`.
+**Web:** no support in `@material/web`. Use a CSS transition on `border-radius`.
 
 ## Elevation
 
@@ -234,16 +269,20 @@ In the M3 Expressive update, components can morph between shapes on interaction:
 | 4 | 8dp | Hover/focus increase only |
 | 5 | 12dp | Hover/focus increase only |
 
-### Tonal Elevation (Not Shadows)
+### Surface Color First, Shadow Second
 
-MD3 uses **tonal surface color** to communicate elevation, not shadows. Higher elevation = lighter surface tone (in light theme) or lighter surface tone (in dark theme).
+MD3 shows depth with the **surface container roles**. The tone is fixed for each role, and it is not computed from the elevation in dp. In a light theme a higher container is **darker** than the surface. In a dark theme it is **lighter**.
 
-The surface container roles map to this concept:
-- Level 0: `surface` (flattest)
-- Level 1: `surface-container-low`
-- Level 2: `surface-container`
-- Level 3: `surface-container-high`
-- Level 4-5: `surface-container-highest`
+| Role | Light tone | Dark tone | Typical use |
+|------|------------|-----------|-------------|
+| `surface` | 98 | 6 | Screen background, rail, app bar at rest |
+| `surface-container-lowest` | 100 | 4 | Content that must look recessed or plain |
+| `surface-container-low` | 96 | 10 | Elevated cards, bottom sheets, expressive menus |
+| `surface-container` | 94 | 12 | Navigation bar, toolbar, scrolled app bar, baseline menus |
+| `surface-container-high` | 92 | 17 | Dialogs, date and time pickers, search bar |
+| `surface-container-highest` | 90 | 22 | Filled cards, filled text fields |
+
+Older versions tinted the surface with a percentage of the primary color for each elevation level. Do not use that overlay. In Compose, set `color` on `Surface` to a container role instead of raising `tonalElevation`.
 
 ### When to Use Shadows
 
@@ -277,22 +316,49 @@ box-shadow: 0 8px 12px 6px rgba(0,0,0,0.15), 0 4px 4px rgba(0,0,0,0.3);
 
 | Level | Components at Rest |
 |-------|--------------------|
-| 0 | App bar (flat), filled/tonal/outlined buttons, button groups, filled/outlined cards, carousel, chips, full-screen dialogs, icon buttons, lists, nav rail, segmented buttons, sliders, split buttons, tabs |
-| 1 | Banners, modal bottom sheet, elevated button, elevated card, elevated chips, modal nav drawer, modal side sheet |
-| 2 | App bar (scrolled), menus, nav bar, rich tooltips, toolbar |
+| 0 | App bar (flat), filled/tonal/outlined buttons, button groups, filled/outlined cards, carousel, chips, full-screen dialogs, icon buttons, lists, navigation rail, sliders, split buttons, tabs |
+| 1 | Banners, modal bottom sheet, elevated button, elevated card, elevated chips, modal side sheet |
+| 2 | App bar (scrolled; color change only, no shadow), menus, navigation bar, modal expanded rail, rich tooltips |
 | 3 | Date pickers, modal dialogs, extended FAB, FAB, FAB menu close button, search, time pickers |
 
 **Hover/focus**: Most interactive components increase by 1 level on hover/focus (e.g., FAB goes from level 3 to level 4).
 
 ## Motion
 
-### Spring-Based Motion (Expressive Update)
+### Spring-Based Motion
 
-MD3 Expressive (May 2025) introduced spring-based motion physics for component animations. Springs create more natural, responsive motion:
+Components move with springs. A spring has no fixed duration, and it continues from the current speed when the target changes.
 
-- Springs have no fixed duration — they respond dynamically to input
-- Two schemes: **standard** (utilitarian) and **expressive** (bouncy)
-- **Jetpack Compose** exposes motion schemes / spring-oriented APIs in current Material3 (see `MotionScheme` and your BOM). **MDC-Android** may differ by version. **Web:** Material Web does not implement Expressive motion physics — use easing/duration or custom CSS/JS. **Flutter:** check your Flutter/Material version for parity.
+There are two schemes. **Expressive** overshoots and is the default for most products. **Standard** is calmer, for utility apps. Each scheme has two kinds of spring:
+- **Spatial**: position, size, rotation, corner radius. It can overshoot.
+- **Effects**: color and alpha. It never overshoots.
+
+| Spring | Expressive (damping / stiffness) | Standard (damping / stiffness) | Use |
+|--------|----------------------------------|--------------------------------|-----|
+| Fast spatial | 0.6 / 800 | 0.9 / 1400 | Small components: switch, button |
+| Default spatial | 0.8 / 380 | 0.9 / 700 | Part of the screen: sheet, expanded rail |
+| Slow spatial | 0.8 / 200 | 0.9 / 300 | Full screen |
+| Fast effects | 1 / 3800 | 1 / 3800 | Small components |
+| Default effects | 1 / 1600 | 1 / 1600 | Part of the screen |
+| Slow effects | 1 / 800 | 1 / 800 | Full screen |
+
+In Compose, read the specs from the theme. Do not write your own `spring()` or `tween()` for component motion:
+
+```kotlin
+val width by animateFloatAsState(
+    targetValue = if (expanded) 1f else 0.4f,
+    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(), // position, size, shape
+)
+val alpha by animateFloatAsState(
+    targetValue = if (expanded) 1f else 0f,
+    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(), // color, alpha
+)
+```
+
+- **Compose:** `MaterialExpressiveTheme` uses `MotionScheme.expressive()`. `MaterialTheme` uses `MotionScheme.standard()` unless you pass `motionScheme`.
+- **Flutter:** the `Springs` class in `material_ui` has the same values. You run the simulation yourself.
+- **Web:** no spring support in Material Web. Use the easing and duration tokens below.
+- Respect the system setting for reduced motion on every platform.
 
 ### Easing and Duration (Transitions)
 

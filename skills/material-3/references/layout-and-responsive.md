@@ -4,64 +4,67 @@ Reference for Material Design 3's layout system: breakpoints, canonical layouts,
 
 ## Jetpack Compose and Android
 
-The **breakpoint table** below is a **design** reference. In **Jetpack Compose**, prefer **`calculateWindowSizeClass`** (`androidx.compose.material3:material3-window-size-class`) and/or **`androidx.compose.material3.adaptive`** APIs (e.g. `currentWindowAdaptiveInfo`, list-detail scaffolds) instead of hand-rolling raw `BoxWithConstraints` width checks everywhere.
-
-**Edge-to-edge:** Use **`enableEdgeToEdge()`** on your `Activity` (AndroidX) when you draw behind the system bars. Apply **`WindowInsets`** (`Modifier.statusBarsPadding()`, `navigationBarsPadding()`, **`imePadding()`**, `displayCutoutPadding()`, etc.) and **`Scaffold`** `contentWindowInsets` so content and **IME** behave correctly.
-
-**Foldables:** Use **`WindowInfoTracker`**, **`FoldingFeature`**, or Jetpack WindowManager APIs — see the foldable section below; verify APIs against your dependency versions.
-
----
-
-## Google I/O 2026: Expressive Layout
-
-Material's [I/O 2026 update](https://m3.material.io/blog/whats-new-at-io26) introduced broader expressive/adaptive layout guidance:
-
-- **Expressive layout scaffold**: Design screens to adapt across mobile, desktop, foldables, watches, XR, and other spatial form factors. In Compose, prefer Material3 adaptive scaffolds and window size classes over hard-coded phone/tablet branches.
-- **8dp spacing system**: Treat spacing as tokens. Use an 8dp scale for margins, padding, gaps, and component spacing so density and device-class changes can be applied consistently.
-- **Watch guidance**: Use physics-based motion, arc text styles, and edge-hugging containers. Avoid shrinking phone layouts onto a round or compact wearable screen.
-- **XR guidance**: Use spatial panels and depth-based elevation. Avoid treating XR as only a larger desktop canvas; account for depth, comfort, and panel placement.
-
-### Spacing Token Pattern
-
-Define spacing once, then map it to context:
+- **Window information:** `currentWindowAdaptiveInfoV2()` from `androidx.compose.material3.adaptive:adaptive` gives the breakpoints (including Large and Extra-large) and the fold posture. It replaces `currentWindowAdaptiveInfo()`, which is deprecated, and `calculateWindowSizeClass(activity)`, which knows only three widths.
+- **Navigation:** `NavigationSuiteScaffold`. See `navigation-patterns.md`.
+- **Panes:** Navigation 3 scene strategies from `adaptive-navigation3`, or `ListDetailPaneScaffold` / `SupportingPaneScaffold` without Navigation 3. Do not branch on raw `BoxWithConstraints` widths.
+- **Edge-to-edge:** call `enableEdgeToEdge()`, then let `Scaffold` give you the insets. Add `imePadding()` where the user types.
 
 ```kotlin
-object MdSpacing {
-    val xxs = 4.dp
-    val xs = 8.dp
-    val sm = 16.dp
-    val md = 24.dp
-    val lg = 32.dp
-    val xl = 48.dp
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AppTheme {
+                Scaffold { innerPadding -> // status bar, navigation bar and cutout
+                    Column(
+                        Modifier
+                            .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding)
+                            .imePadding(),
+                    ) { Greeting() }
+                }
+            }
+        }
+    }
 }
 ```
 
-Use spacing tokens for:
-- Screen margins
-- Pane gaps
-- List item spacing
-- Card internal padding
-- Component groups and toolbars
+---
 
-Do not scatter raw `Dp` literals throughout reusable UI. Keep one-off values local only when they are truly component-specific.
+## Layout Scaffold
+
+The spec (2026) describes a screen as four kinds of region: **bars** (app bar, navigation bar, toolbar), **rails**, **panes**, and a **safety region** that keeps content away from system bars, cutouts and hinges.
+
+Panes can be **co-planar** (side by side), **floating**, or **docked**. When the window changes, a pane uses one of three strategies:
+
+| Strategy | What happens | Example |
+|----------|--------------|---------|
+| Show and hide | The pane appears only when there is room | List-detail on a phone shows one pane |
+| Levitate | The pane floats over the others | A supporting pane becomes a sheet |
+| Reflow | The pane moves below or beside another one | Comments go under the video |
+
+**Watch and XR** are not small or large phones. Watches use containers that follow the round edge, arc text, and `androidx.wear.compose:compose-material3`. XR uses spatial panels and real depth, with `androidx.xr.compose.material3` (alpha).
 
 ---
 
-## Window Size Classes
+## Breakpoints
 
-MD3 defines 5 breakpoint classes:
+The spec now says "breakpoint" for what Android APIs call a window size class. The five ranges did not change.
 
-| Class | Width Range | Typical Devices | Columns |
-|-------|-----------|----------------|---------|
-| Compact | < 600dp | Phone portrait | 4 |
-| Medium | 600–839dp | Tablet portrait, foldable | 8 |
-| Expanded | 840–1199dp | Tablet landscape, small desktop | 12 |
-| Large | 1200–1599dp | Desktop | 12 |
-| Extra-large | 1600dp+ | Ultra-wide, large desktop | 12 |
+| Breakpoint | Width | Typical devices | Panes (recommended) |
+|------------|-------|-----------------|---------------------|
+| Compact | < 600dp | Phone in portrait | 1 |
+| Medium | 600–839dp | Tablet in portrait, unfolded foldable | 1 (2 only for low-density content) |
+| Expanded | 840–1199dp | Tablet in landscape, small desktop window | 2 |
+| Large | 1200–1599dp | Desktop window | 2 |
+| Extra-large | 1600dp+ | Large or ultra-wide monitor | 3 |
+
+Compose's default `calculatePaneScaffoldDirective` allows 1 pane at medium, 2 at expanded, and up to 3 from 1200dp.
+
+Measure the **window**, not the device. In split screen or a desktop window, a tablet can be compact.
 
 ### CSS Media Queries (web)
-
-Use these for **CSS layouts**. **Compose** apps should use window size classes / adaptive APIs rather than duplicating this logic only in CSS.
 
 ```css
 /* Compact (default — mobile-first) */
@@ -166,10 +169,11 @@ Large:      4-column grid + optional side panel
 **Use when**: Browsing a list of items where each has detailed content (email, file browser, contacts).
 
 ```
-Compact:    List view OR detail view (navigate between them)
-Medium:     Side-by-side list (1/3) + detail (2/3)
-Expanded:   Side-by-side with wider detail pane
+Compact, medium:   List view OR detail view (navigate between them)
+Expanded and up:   Side by side, list (360dp) + detail (the rest)
 ```
+
+Compose code with Navigation 3: `navigation-patterns.md`.
 
 ```html
 <div class="md3-list-detail">
@@ -210,15 +214,15 @@ Expanded:   Side-by-side with wider detail pane
   padding: 24px;
 }
 
-/* Compact: show one at a time */
-@media (max-width: 599px) {
+/* Compact and medium: show one at a time */
+@media (max-width: 839px) {
   .md3-list-detail__detail { display: none; }
   .md3-list-detail--detail-active .md3-list-detail__list { display: none; }
   .md3-list-detail--detail-active .md3-list-detail__detail { display: block; }
 }
 
-/* Medium+: side by side */
-@media (min-width: 600px) {
+/* Expanded+: side by side */
+@media (min-width: 840px) {
   .md3-list-detail {
     flex-direction: row;
     gap: 24px;
@@ -227,13 +231,6 @@ Expanded:   Side-by-side with wider detail pane
   .md3-list-detail__list {
     width: 360px;
     flex-shrink: 0;
-  }
-}
-
-/* Expanded: wider detail */
-@media (min-width: 840px) {
-  .md3-list-detail__list {
-    width: 400px;
   }
 }
 ```
@@ -275,18 +272,17 @@ In list-detail and supporting pane layouts, users can resize panes with a drag h
 **Use when**: Primary content needs supplementary information (document + properties panel, video + comments).
 
 ```
-Compact:    Stacked — primary on top, supporting below (or bottom sheet)
-Medium:     Side-by-side (2/3 primary + 1/3 supporting)
-Expanded:   Same but with more space
+Compact, medium:   Stacked: primary on top, supporting below (or in a bottom sheet)
+Expanded and up:   Side by side, primary (the rest) + supporting (360dp)
 ```
 
 ```html
 <div class="md3-supporting-pane">
   <main class="md3-supporting-pane__primary">
-    <!-- Primary content (2/3) -->
+    <!-- Primary content -->
   </main>
   <aside class="md3-supporting-pane__secondary">
-    <!-- Supporting content (1/3) -->
+    <!-- Supporting content -->
   </aside>
 </div>
 ```
@@ -299,15 +295,15 @@ Expanded:   Same but with more space
   padding: 16px;
 }
 
-/* Medium+: side by side */
-@media (min-width: 600px) {
+/* Expanded+: side by side */
+@media (min-width: 840px) {
   .md3-supporting-pane {
     flex-direction: row;
     gap: 24px;
     padding: 24px;
   }
-  .md3-supporting-pane__primary { flex: 2; }
-  .md3-supporting-pane__secondary { flex: 1; }
+  .md3-supporting-pane__primary { flex: 1; }
+  .md3-supporting-pane__secondary { width: 360px; }
 }
 ```
 
@@ -340,16 +336,16 @@ For component-level responsive behavior (independent of viewport), use container
 
 Components transform across breakpoints:
 
-| Component | Compact | Medium (incl. foldable unfolded) | Expanded+ / Large screen |
-|-----------|---------|--------|-----------|
-| Navigation | Bottom bar | Side rail | Side drawer |
-| App bar | Small (64dp) | Small (64dp) | Small or Medium (112dp) |
-| Dialog | Full-screen | Centered dialog | Centered dialog (max 560dp wide) |
-| Bottom sheet | Full height | Partial height | Side sheet |
-| Search | Full-screen search view | Persistent search bar | Persistent search bar |
-| Cards | Full-width single column | Multi-column grid | Multi-column grid (max 4 cols) |
-| Content panes | Single pane | Optional second pane | Two or three panes |
-| Input method | Touch only | Touch + stylus | Touch + mouse/trackpad + keyboard |
+| Component | Compact | Medium | Expanded and up |
+|-----------|---------|--------|-----------------|
+| Navigation | Navigation bar | Collapsed rail | Collapsed rail; expanded rail from 1200dp |
+| App bar | Small, or medium/large flexible | Small | Small |
+| Dialog | Full-screen or basic | Basic, centered | Basic, centered (max 560dp wide) |
+| Extra options | Bottom sheet | Bottom sheet or menu | Menu or supporting pane |
+| Search | Full-screen search view | Docked search view | Docked search view |
+| Cards | One column | Two columns | Three or more columns |
+| Panes | One | One | Two; three at extra-large |
+| Input | Touch | Touch, stylus | Touch, stylus, pointer, keyboard |
 
 ## Complete App Layout Example
 
@@ -423,7 +419,7 @@ Components transform across breakpoints:
 
 ## Foldables and Large Screens
 
-MD3 provides specific guidance for foldable devices, tablets, and large-screen form factors. These are first-class targets in Material Design 3 — not afterthoughts.
+MD3 provides specific guidance for foldable devices, tablets, and large-screen form factors.
 
 ### Foldable Postures
 
@@ -431,7 +427,7 @@ Foldable devices introduce postures that don't exist on traditional phones:
 
 | Posture | Description | Layout behavior |
 |---------|-------------|----------------|
-| **Flat (unfolded)** | Device fully open, single large screen | Treat as Medium or Expanded window class based on width |
+| **Flat (unfolded)** | Device fully open, single large screen | Use the breakpoint for the window width |
 | **Half-opened (tabletop)** | Folded ~90° horizontally, bottom half on table | Split content at the hinge — video/image on top half, controls/info on bottom half |
 | **Half-opened (book)** | Folded ~90° vertically, held like a book | Split content at the hinge — list on one side, detail on the other |
 | **Folded** | Device closed, outer/cover screen | Treat as Compact — show essential content only |
@@ -451,7 +447,7 @@ The fold/hinge is a physical divider. Never place interactive content or critica
   .md3-list-detail__list {
     /* Span the left segment */
     width: env(viewport-segment-width 0 0);
-    margin-right: env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px);
+    margin-right: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
   }
   .md3-list-detail__detail {
     flex: 1;
@@ -473,63 +469,56 @@ The fold/hinge is a physical divider. Never place interactive content or critica
 }
 ```
 
-**Flutter — `MediaQuery` and display features:**
+**Flutter, `MediaQuery` and display features:**
 
 ```dart
+// import 'dart:ui' show DisplayFeatureType;
 Widget build(BuildContext context) {
-  final displayFeatures = MediaQuery.of(context).displayFeatures;
-  final hinge = displayFeatures.whereType<DisplayFeature>().where(
-    (f) => f.type == DisplayFeatureType.hinge || f.type == DisplayFeatureType.fold,
-  ).firstOrNull;
+  final hinge = MediaQuery.displayFeaturesOf(context)
+      .where((f) => f.type == DisplayFeatureType.hinge || f.type == DisplayFeatureType.fold)
+      .firstOrNull;
 
-  if (hinge != null) {
-    // Foldable device — split at the hinge
-    return TwoPane(
-      startPane: ListPane(),
-      endPane: DetailPane(),
-      paneProportion: 0.5,
-      panePriority: isPortrait ? TwoPanePriority.start : TwoPanePriority.both,
+  if (hinge != null && hinge.bounds.height > hinge.bounds.width) {
+    // Vertical fold (book): one pane on each side of the hinge
+    return Row(
+      children: [
+        SizedBox(width: hinge.bounds.left, child: const ListPane()),
+        SizedBox(width: hinge.bounds.width),
+        const Expanded(child: DetailPane()),
+      ],
     );
   }
 
-  // Single screen — use window size class
-  final width = MediaQuery.sizeOf(context).width;
-  if (width < 600) return CompactLayout();
-  if (width < 840) return MediumLayout();
-  return ExpandedLayout();
+  // No fold: one pane below 840dp, two panes from 840dp
+  final isExpanded = MediaQuery.sizeOf(context).width >= 840;
+  return isExpanded
+      ? const Row(
+          children: [
+            SizedBox(width: 360, child: ListPane()),
+            Expanded(child: DetailPane()),
+          ],
+        )
+      : const ListPane();
 }
 ```
 
-**Jetpack Compose — `WindowInfoTracker` and `FoldingFeature`:**
+**Jetpack Compose, posture and width in one call:**
 
 ```kotlin
 @Composable
-fun AdaptiveLayout() {
-    val windowInfo = WindowInfoTracker.getOrCreate(LocalContext.current)
-        .windowLayoutInfo(LocalContext.current as Activity)
-        .collectAsState(initial = WindowLayoutInfo(emptyList()))
-
-    val foldingFeature = windowInfo.value.displayFeatures
-        .filterIsInstance<FoldingFeature>()
-        .firstOrNull()
-
+fun PlayerScreen() {
+    val info = currentWindowAdaptiveInfoV2()
+    val isExpanded = info.windowSizeClass
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) // 840dp
     when {
-        foldingFeature != null && foldingFeature.state == FoldingFeature.State.HALF_OPENED -> {
-            // Tabletop or book posture
-            if (foldingFeature.orientation == FoldingFeature.Orientation.HORIZONTAL) {
-                TabletopLayout(foldingFeature)  // top: content, bottom: controls
-            } else {
-                BookLayout(foldingFeature)  // left: list, right: detail
-            }
-        }
-        else -> {
-            // Standard adaptive layout based on window size class
-            val windowSizeClass = calculateWindowSizeClass(LocalContext.current as Activity)
-            StandardAdaptiveLayout(windowSizeClass)
-        }
+        info.windowPosture.isTabletop -> TabletopPlayer() // video above the hinge, controls below
+        isExpanded -> TwoColumns()
+        else -> OneColumn()
     }
 }
 ```
+
+`windowPosture.hingeList` gives the bounds of each hinge, its orientation, and whether it separates the screen. The pane scaffolds and scene strategies already keep panes off a separating hinge.
 
 ### Tabletop Posture Pattern
 
@@ -569,9 +558,9 @@ When the device is in book posture (vertical fold, held like a book), it natural
 For tablets, Chromebooks, desktop, and large foldables (Expanded, Large, Extra-large):
 
 **Content width constraints:**
-- Don't stretch content to fill ultra-wide screens — reading lines longer than ~80 characters become hard to scan
-- Constrain body content to a max width (typically 840–1040dp) and center it
-- Use the extra space for multi-pane layouts, not wider single columns
+- Keep text lines at 40–60 characters
+- When a page has only one pane, give it a maximum width (typically 840–1040dp) and center it
+- Use the extra space for more panes, not for wider columns
 
 ```css
 /* Constrain content on large screens */
@@ -583,21 +572,14 @@ For tablets, Chromebooks, desktop, and large foldables (Expanded, Large, Extra-l
 }
 ```
 
-**Multi-pane strategies by window class:**
-
-| Window class | Columns | Recommended layout |
-|-------------|---------|-------------------|
-| Compact (<600dp) | 4 | Single pane. Full-screen navigation between views. |
-| Medium (600–839dp) | 8 | Optional second pane. List-detail with narrow list. Rail navigation. |
-| Expanded (840–1199dp) | 12 | Two panes standard. List-detail or supporting pane. Drawer navigation. |
-| Large (1200–1599dp) | 12 | Two or three panes. Feed with side panel. Persistent supporting pane. |
-| Extra-large (1600dp+) | 12 | Three panes or constrained two-pane with generous margins. |
-
-**Input and interaction differences:**
-- Large screens often have mouse/trackpad input — hover states and right-click menus matter
-- Touch targets remain 48dp minimum but can be supplemented with hover tooltips
-- Keyboard shortcuts become expected on desktop-class devices
-- Drag-and-drop is more natural on large screens
+**Desktop, Chromebook and connected displays** ([guidance](https://m3.material.io/foundations/desktop/overview)):
+- Start from a canonical layout and use a denser version of it. Do not scale up the phone screen.
+- Support every input at the same time: touch, pointer and keyboard.
+- Open context menus on secondary click, and offer the same actions through long press or an overflow button. Never make hover the only way to find an action.
+- Multi-select: Ctrl/Cmd+click to toggle, Shift+click for a range, drag to select, Ctrl/Cmd+A for all.
+- Pull to refresh is a touch gesture. Also add a refresh button and Ctrl/Cmd+R.
+- With a pointer, a drag starts at once, without a long press. Give every drag action an alternative that needs only single clicks.
+- Touch targets stay at least 48dp.
 
 ```css
 /* Add hover states for pointer devices */
@@ -626,53 +608,73 @@ For tablets, Chromebooks, desktop, and large foldables (Expanded, Large, Extra-l
 }
 ```
 
-**Flutter — adaptive input:**
+**Flutter, adaptive navigation:**
+
+`material_ui` 1.14.0 has the baseline rail and bar only. `extended: true` is the closest match for the expanded rail.
 
 ```dart
-Widget build(BuildContext context) {
-  final width = MediaQuery.sizeOf(context).width;
-  final isLargeScreen = width >= 840;
+const destinations = [
+  (label: 'Home', icon: Icons.home_outlined, selectedIcon: Icons.home),
+  (label: 'Search', icon: Icons.search, selectedIcon: Icons.search),
+  (label: 'Settings', icon: Icons.settings_outlined, selectedIcon: Icons.settings),
+];
 
-  return Scaffold(
-    body: Row(
-      children: [
-        // Navigation adapts
-        if (isLargeScreen)
-          NavigationRail(
-            destinations: destinations,
-            selectedIndex: selectedIndex,
-            onDestinationSelected: onSelected,
-            labelType: NavigationRailLabelType.all,
-            leading: FloatingActionButton(
-              onPressed: onCompose,
-              child: const Icon(Icons.edit),
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int index = 0;
+
+  void select(int value) => setState(() => index = value);
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final useRail = width >= 600;
+
+    return Scaffold(
+      body: Row(
+        children: [
+          if (useRail)
+            NavigationRail(
+              extended: width >= 1200,
+              labelType: width >= 1200
+                  ? NavigationRailLabelType.none // extended items have their own label
+                  : NavigationRailLabelType.all,
+              selectedIndex: index,
+              onDestinationSelected: select,
+              destinations: [
+                for (final d in destinations)
+                  NavigationRailDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selectedIcon),
+                    label: Text(d.label),
+                  ),
+              ],
             ),
-          ),
-        // Content fills remaining space
-        Expanded(
-          child: isLargeScreen
-              ? Row(
-                  children: [
-                    SizedBox(width: 360, child: ListPane()),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: DetailPane()),
-                  ],
-                )
-              : selectedItem == null
-                  ? ListPane()
-                  : DetailPane(),
-        ),
-      ],
-    ),
-    bottomNavigationBar: isLargeScreen
-        ? null
-        : NavigationBar(
-            destinations: destinations.map((d) =>
-              NavigationDestination(icon: d.icon, label: d.label)).toList(),
-            selectedIndex: selectedIndex,
-            onDestinationSelected: onSelected,
-          ),
-  );
+          Expanded(child: screenFor(index)),
+        ],
+      ),
+      bottomNavigationBar: useRail
+          ? null
+          : NavigationBar(
+              selectedIndex: index,
+              onDestinationSelected: select,
+              destinations: [
+                for (final d in destinations)
+                  NavigationDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selectedIcon),
+                    label: d.label,
+                  ),
+              ],
+            ),
+    );
+  }
 }
 ```
 
@@ -683,7 +685,7 @@ The three canonical layouts adapt naturally to foldables:
 | Layout | Foldable behavior |
 |--------|------------------|
 | **Feed** | Unfolded: multi-column grid fills both halves. Tabletop: grid on top, selected item preview on bottom. |
-| **List-detail** | Book posture: list on left half, detail on right half — a perfect natural fit. Tabletop: list on top, detail on bottom. |
+| **List-detail** | Book posture: list on left half, detail on right half. Tabletop: list on top, detail on bottom. |
 | **Supporting pane** | Book posture: primary on left, supporting on right. Tabletop: primary on top, supporting controls on bottom. |
 
 ### Testing Large Screens and Foldables
@@ -699,35 +701,60 @@ The three canonical layouts adapt naturally to foldables:
 - Run on Android emulators: Pixel Fold, 7.6" foldable, 10" tablet, Chromebook
 
 **Compose:**
-- Use Android Studio foldable emulators (Pixel Fold, 7.6" Foldable)
+- Use the Resizable and foldable emulators in Android Studio (Pixel Fold, 7.6" Foldable)
 - Test posture changes: flat → half-opened → folded
-- Use `WindowInfoTracker` to verify fold-aware layout switching
+- Resize the app in a desktop window and check that state survives
 
 ### Audit Checklist for Foldable/Large Screen Support
 
 When auditing, check these specific items:
 
-- [ ] App uses `MediaQuery.sizeOf(context).width` or equivalent to determine window size class
-- [ ] Layout switches from single-pane to multi-pane at 600dp
-- [ ] Navigation transforms: bottom bar → rail → drawer across breakpoints
+- [ ] Layout depends on the window width (`currentWindowAdaptiveInfoV2()`, `MediaQuery.sizeOf`, media or container queries), not on the device type
+- [ ] One pane below 840dp, two panes from 840dp, up to three at 1600dp
+- [ ] Navigation changes from bar to collapsed rail to expanded rail across breakpoints. No navigation drawer in new UI
 - [ ] Content has max-width constraint on large screens (not stretching to fill)
 - [ ] No critical content or interactive elements placed across a fold/hinge
 - [ ] Foldable postures handled (if targeting foldable devices): tabletop and book modes
 - [ ] Hover states exist for pointer devices (`@media (hover: hover)`)
 - [ ] Touch targets remain 48dp minimum even on large screens
 - [ ] Dialogs are centered (not full-screen) on medium+ screens
-- [ ] Bottom sheets convert to side sheets on expanded+ screens
+- [ ] Bottom sheets become menus or supporting panes on expanded+ screens
+- [ ] Every action works with touch, with a pointer and with the keyboard
 
 ## Spacing System
 
-MD3 uses a 4dp base grid for spacing:
+The spec has spacing tokens on an 8dp scale (`md.sys.measurement.space100` = 8dp). The number is a percentage of 8dp.
 
-| Use | Values |
+| Token | dp | Token | dp | Token | dp |
+|-------|----|-------|----|-------|----|
+| `space0` | 0 | `space150` | 12 | `space450` | 36 |
+| `space25` | 2 | `space175` | 14 | `space500` | 40 |
+| `space50` | 4 | `space200` | 16 | `space600` | 48 |
+| `space75` | 6 | `space250` | 20 | `space700` | 56 |
+| `space100` | 8 | `space300` | 24 | `space800` | 64 |
+| `space125` | 10 | `space400` | 32 | `space900` | 72 |
+
+Compose `material3` 1.5.0 does not expose these tokens. Define the ones you use once:
+
+```kotlin
+// Values of the md.sys.measurement tokens
+object Spacing {
+    val space50 = 4.dp
+    val space100 = 8.dp
+    val space150 = 12.dp
+    val space200 = 16.dp
+    val space300 = 24.dp
+    val space400 = 32.dp
+    val space600 = 48.dp
+}
+```
+
+| Use | Tokens |
 |-----|--------|
-| Component internal padding | 4, 8, 12, 16, 24dp |
-| Between components | 8, 12, 16, 24dp |
-| Section spacing | 24, 32, 48dp |
-| Layout margins | 16dp (compact), 24dp (medium+) |
-| Grid gutters | 8dp (compact), 16dp (medium), 24dp (large+) |
+| Inside a component | `space50` to `space300` |
+| Between components | `space100` to `space300` |
+| Between sections | `space300` to `space600` |
+| Window margins | `space200` (compact), `space300` (medium and up) |
+| Between panes | `space300` |
 
-Always use multiples of 4dp for consistent spatial rhythm.
+Prefer padding on the container and gaps between children (`Arrangement.spacedBy`, CSS `gap`) over margins on each child.

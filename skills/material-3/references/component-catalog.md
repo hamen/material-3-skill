@@ -2,21 +2,39 @@
 
 Complete reference for Material Design 3 components. **Primary mappings:** Jetpack Compose (`androidx.compose.material3`) where most users ship UIs today; **web** uses `@material/web` element names and imports — [Material Web is maintenance-only](https://m3.material.io/develop/web).
 
-## Google I/O 2026 Component Updates
+## Status: Q4 2026
 
-Material's [I/O 2026 update](https://m3.material.io/blog/whats-new-at-io26) highlights refreshed expressive guidance for **lists**, **menus**, **search**, and **search app bars**, with Jetpack Compose as the primary implementation path. When implementing these in Android:
+Compose snippets on this page compile against `material3` 1.5.0 (BOM `2026.12.00`) with no deprecated calls. `R.drawable.*` stands for your own icons. Snippets that need an opt-in show it.
 
-- Prefer current `androidx.compose.material3` components and verify expressive APIs against the active Material3 BOM.
-- Expect expressive variants to include richer visual style, motion, and flexible configuration.
-- Treat web implementations as spec-aligned approximations unless Material Web exposes an equivalent component; Material Web remains maintenance-only.
+- **No longer recommended by the spec:** segmented buttons, navigation drawers, bottom app bars, baseline navigation bars and rails, medium and large app bars, small and surface-colored FABs, assist and suggestion chips. Each section names the replacement.
+- **Web:** `@material/web` is in maintenance mode and has no supported Expressive components. Elements marked *(labs)* are experiments that can change in any release.
+- **Shapes parameter:** in Compose, passing `shapes = …` (plural) selects the expressive version of a component. It morphs when pressed or selected. The overload with `shape = …` keeps the baseline look.
 
 ## Actions
 
 ### Buttons
 
-MD3 has 5 button types ordered by emphasis: Filled > Filled Tonal > Elevated > Outlined > Text.
+MD3 has 5 button colors ordered by emphasis: Filled > Filled Tonal > Elevated > Outlined > Text. Each comes in 5 sizes and 2 shapes (round, square), as a default or a toggle button.
 
-**General attributes** (shared by all button types):
+#### Jetpack Compose
+
+`Button`, `FilledTonalButton`, `ElevatedButton`, `OutlinedButton` and `TextButton` share the same parameters.
+
+```kotlin
+val size = ButtonDefaults.MediumContainerHeight // 56dp
+Button(
+    onClick = onClick,
+    shapes = ButtonDefaults.shapesFor(size), // round at rest, squarer when pressed
+    modifier = Modifier.heightIn(size),
+    contentPadding = ButtonDefaults.contentPaddingFor(size),
+) {
+    Text("Get started", style = ButtonDefaults.textStyleFor(size))
+}
+```
+
+For toggle buttons, use `ToggleButton(checked, onCheckedChange, buttonSize = ToggleButtonSize.Medium)`. It also comes in elevated, tonal and outlined versions.
+
+#### Web attributes (shared by all button types)
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
@@ -77,32 +95,76 @@ MD3 has 5 button types ordered by emphasis: Filled > Filled Tonal > Elevated > O
 ```
 
 #### Button Sizes (Expressive)
-Buttons now support 5 sizes: extra-small, small (default), medium, large, extra-large. Set via CSS:
+
+| Size | Height | Icon | Square corner | Compose constant |
+|------|--------|------|---------------|------------------|
+| Extra small | 32dp | 20dp | 12dp | `ButtonDefaults.ExtraSmallContainerHeight` |
+| Small (default) | 40dp | 20dp | 12dp | `ButtonDefaults.MinHeight` |
+| Medium | 56dp | 24dp | 16dp | `ButtonDefaults.MediumContainerHeight` |
+| Large | 96dp | 32dp | 28dp | `ButtonDefaults.LargeContainerHeight` |
+| Extra large | 136dp | 40dp | 28dp | `ButtonDefaults.ExtraLargeContainerHeight` |
+
+`@material/web` has no size attribute. To approximate a size, set the height (and the label size to match):
 ```css
-md-filled-button { --md-filled-button-container-height: 32px; } /* XS */
-md-filled-button { --md-filled-button-container-height: 40px; } /* S (default) */
-md-filled-button { --md-filled-button-container-height: 48px; } /* M */
-md-filled-button { --md-filled-button-container-height: 56px; } /* L */
-md-filled-button { --md-filled-button-container-height: 64px; } /* XL */
+md-filled-button.medium { --md-filled-button-container-height: 56px; }
 ```
 
 **A11y**: Buttons have built-in button role. Use `aria-label` when using icon-only buttons. Minimum touch target 48x48dp.
 
 ### Button Group
-**Element**: `md-button-group` | **Import**: `@material/web/button/button-group.js`
-**Use when**: Grouping related actions together with connected visual treatment.
+**Compose**: `ButtonGroup` (standard), or a row of `ToggleButton` with connected shapes | **Web**: no element
+**Use when**: Grouping related actions, or picking one or more options. A **connected** group replaces the segmented button.
 
-```html
-<md-button-group>
-  <md-outlined-button>Day</md-outlined-button>
-  <md-outlined-button>Week</md-outlined-button>
-  <md-outlined-button>Month</md-outlined-button>
-</md-button-group>
+```kotlin
+@Composable
+fun ViewPicker(selected: Int, onSelect: (Int) -> Unit) {
+    val options = listOf("Day", "Week", "Month")
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { index, label ->
+            ToggleButton(
+                checked = index == selected,
+                onCheckedChange = { onSelect(index) },
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) { Text(label) }
+        }
+    }
+}
+```
+
+The role above is for single choice. For multiple choice, set `Role.Checkbox`. The standard `ButtonGroup` takes an `overflowIndicator` and moves items that do not fit into a menu.
+
+### Split Button
+**Compose**: `SplitButtonLayout` with `SplitButtonDefaults.LeadingButton` / `TrailingButton` (also tonal, elevated, outlined) | **Web**: no element
+**Use when**: One main action has a few close alternatives.
+
+```kotlin
+var menuOpen by remember { mutableStateOf(false) }
+SplitButtonLayout(
+    leadingButton = {
+        SplitButtonDefaults.LeadingButton(onClick = onSend) { Text("Send") }
+    },
+    trailingButton = {
+        SplitButtonDefaults.TrailingButton(
+            checked = menuOpen,
+            onCheckedChange = { menuOpen = it },
+        ) {
+            Icon(painterResource(R.drawable.more), contentDescription = "More send options")
+        }
+    },
+)
 ```
 
 ### FAB (Floating Action Button)
+**Compose**: `FloatingActionButton` (56dp), `MediumFloatingActionButton` (80dp), `LargeFloatingActionButton` (96dp)
 **Element**: `md-fab` | **Import**: `@material/web/fab/fab.js`
 **Use when**: The single most important action on a screen.
+
+The spec no longer recommends the small FAB (40dp) or surface-colored FABs. Use a primary, secondary or tertiary color, or one of their container colors.
 
 | Attribute | Type | Description |
 |-----------|------|-------------|
@@ -115,7 +177,7 @@ md-filled-button { --md-filled-button-container-height: 64px; } /* XL */
   <md-icon slot="icon">add</md-icon>
 </md-fab>
 
-<md-fab size="small" variant="tertiary" aria-label="Edit">
+<md-fab size="large" variant="tertiary" aria-label="Edit">
   <md-icon slot="icon">edit</md-icon>
 </md-fab>
 ```
@@ -124,16 +186,48 @@ md-filled-button { --md-filled-button-container-height: 64px; } /* XL */
 **A11y**: Always provide `aria-label` since FABs are icon-only.
 
 ### Extended FAB
-**Element**: `md-extended-fab` | **Import**: `@material/web/fab/extended-fab.js`
-**Use when**: Primary action with explanatory text.
+**Compose**: `SmallExtendedFloatingActionButton` (56dp), `MediumExtendedFloatingActionButton` (80dp), `LargeExtendedFloatingActionButton` (96dp)
+**Element**: `md-fab` with a `label` (there is no separate element)
+**Use when**: The primary action needs text to be clear. The baseline `ExtendedFloatingActionButton` is replaced by the small size.
 
 ```html
-<md-extended-fab label="New message">
+<md-fab label="New message">
   <md-icon slot="icon">edit</md-icon>
-</md-extended-fab>
+</md-fab>
+```
+
+### FAB Menu
+**Compose**: `FloatingActionButtonMenu` | **Web**: no element
+**Use when**: A FAB opens a few related actions. It replaces custom "speed dial" menus.
+
+```kotlin
+var expanded by rememberSaveable { mutableStateOf(false) }
+FloatingActionButtonMenu(
+    expanded = expanded,
+    button = {
+        ToggleFloatingActionButton(checked = expanded, onCheckedChange = { expanded = it }) {
+            Icon(
+                painterResource(if (checkedProgress > 0.5f) R.drawable.close else R.drawable.add),
+                contentDescription = if (expanded) "Close menu" else "Create",
+            )
+        }
+    },
+) {
+    FloatingActionButtonMenuItem(
+        onClick = onNewMail,
+        icon = { Icon(painterResource(R.drawable.mail), contentDescription = null) },
+        text = { Text("Mail") },
+    )
+    FloatingActionButtonMenuItem(
+        onClick = onNewEvent,
+        icon = { Icon(painterResource(R.drawable.edit), contentDescription = null) },
+        text = { Text("Event") },
+    )
+}
 ```
 
 ### Icon Button
+**Compose**: `IconButton`, `FilledIconButton`, `FilledTonalIconButton`, `OutlinedIconButton`, and `…IconToggleButton` versions. Sizes match the button heights (32–136dp), each in narrow, default and wide: `IconButtonDefaults.mediumContainerSize()`.
 **Element**: `md-icon-button` | **Import**: `@material/web/iconbutton/icon-button.js`
 
 4 variants with separate elements:
@@ -165,49 +259,43 @@ md-filled-button { --md-filled-button-container-height: 64px; } /* XL */
 **A11y**: Always provide `aria-label`. Toggle buttons should have descriptive labels for both states.
 
 ### Segmented Buttons
-**No @material/web element yet.** Implement with standard HTML + MD3 tokens:
+**No longer recommended.** Use a connected button group (see [Button Group](#button-group)).
+
+Compose still has `SingleChoiceSegmentedButtonRow` and `MultiChoiceSegmentedButtonRow` for existing screens. On the web, build the group with buttons and tokens:
 
 ```html
-<div class="md3-segmented-buttons" role="group" aria-label="View options">
-  <button class="md3-segmented-button md3-segmented-button--selected" aria-pressed="true">
-    <md-icon>view_list</md-icon> List
-  </button>
-  <button class="md3-segmented-button" aria-pressed="false">
-    <md-icon>grid_view</md-icon> Grid
-  </button>
+<div class="md3-connected-group" role="group" aria-label="View">
+  <button class="md3-connected-button" aria-pressed="true">List</button>
+  <button class="md3-connected-button" aria-pressed="false">Grid</button>
 </div>
 ```
 
 ```css
-.md3-segmented-buttons {
-  display: flex;
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-corner-full);
-  overflow: hidden;
-}
-.md3-segmented-button {
+.md3-connected-group { display: flex; gap: 2px; }
+.md3-connected-button {
   flex: 1;
-  padding: 10px 16px;
+  height: 40px;
+  padding: 0 16px;
   border: none;
-  background: transparent;
-  color: var(--md-sys-color-on-surface);
-  cursor: pointer;
+  border-radius: var(--md-sys-shape-corner-small, 8px);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
   font: var(--md-sys-typescale-label-large);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  cursor: pointer;
 }
-.md3-segmented-button--selected {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
+.md3-connected-button:first-child { border-start-start-radius: 20px; border-end-start-radius: 20px; }
+.md3-connected-button:last-child { border-start-end-radius: 20px; border-end-end-radius: 20px; }
+.md3-connected-button[aria-pressed="true"] {
+  border-radius: 20px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
 }
 ```
 
 ## Communication
 
 ### Badge
-**No @material/web element yet.** Implement with CSS:
+**Compose**: `BadgedBox(badge = { Badge { Text("3") } }) { … }` | **Web**: `md-badge` *(labs)*, or CSS:
 
 ```html
 <div class="md3-badge-container">
@@ -231,7 +319,38 @@ md-filled-button { --md-filled-button-container-height: 64px; } /* XL */
 .md3-badge--large { min-width: 16px; height: 16px; padding: 0 4px; text-align: center; }
 ```
 
+### Loading Indicator
+**Compose**: `LoadingIndicator`, `ContainedLoadingIndicator` (experimental) | **Web**: no element
+**Use when**: A wait is under about 5 seconds, or for pull to refresh. It is a shape that morphs, not a bar or a ring. Do not use it when progress can change from indeterminate to determinate.
+
+```kotlin
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun RefreshableList(isRefreshing: Boolean, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = state,
+        indicator = {
+            PullToRefreshDefaults.LoadingIndicator(
+                state = state,
+                isRefreshing = isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        },
+    ) { content() }
+}
+```
+
 ### Progress Indicator
+**Compose**: flat (`LinearProgressIndicator`, `CircularProgressIndicator`) or wavy. `progress` is a lambda, so reading it does not recompose the caller.
+
+```kotlin
+LinearWavyProgressIndicator(progress = { fraction })
+CircularWavyProgressIndicator() // indeterminate
+```
+
 **Elements**: `md-linear-progress`, `md-circular-progress`
 **Import**: `@material/web/progress/linear-progress.js`, `@material/web/progress/circular-progress.js`
 
@@ -256,7 +375,7 @@ md-filled-button { --md-filled-button-container-height: 64px; } /* XL */
 **A11y**: Has built-in `progressbar` role. Add `aria-label` for context (e.g., "Loading messages").
 
 ### Snackbar
-**No @material/web element yet.** Implement with standard HTML:
+**Compose**: `SnackbarHost(hostState)` in the `Scaffold`, then `hostState.showSnackbar(…)` | **Web**: no element. Implement with standard HTML:
 
 ```html
 <div class="md3-snackbar" role="status" aria-live="polite">
@@ -283,7 +402,7 @@ md-filled-button { --md-filled-button-container-height: 64px; } /* XL */
 ```
 
 ### Tooltip
-**No @material/web element yet.**
+**Compose**: `TooltipBox` with `PlainTooltip` or `RichTooltip` (experimental) | **Web**: no element
 
 Two types:
 - **Plain**: Short text label, appears on hover/focus. Use for icon buttons and truncated text.
@@ -292,7 +411,7 @@ Two types:
 ## Containment
 
 ### Card
-**No @material/web element yet.** Three variants:
+**Compose**: `Card`, `ElevatedCard`, `OutlinedCard` | **Web**: `md-filled-card`, `md-elevated-card`, `md-outlined-card` *(labs)*, or CSS. Three variants:
 
 | Variant | Appearance | Elevation |
 |---------|-----------|-----------|
@@ -342,6 +461,7 @@ Two types:
 ```
 
 ### Dialog
+**Compose**: `AlertDialog` for a title, text and buttons; `BasicAlertDialog` for your own content
 **Element**: `md-dialog` | **Import**: `@material/web/dialog/dialog.js`
 
 | Attribute | Type | Description |
@@ -352,12 +472,12 @@ Two types:
 ```html
 <md-dialog id="confirm-dialog">
   <div slot="headline">Confirm action</div>
-  <form slot="content" method="dialog">
+  <form slot="content" id="confirm-form" method="dialog">
     Are you sure you want to proceed?
   </form>
   <div slot="actions">
-    <md-text-button form="confirm-dialog" value="cancel">Cancel</md-text-button>
-    <md-filled-tonal-button form="confirm-dialog" value="confirm">Confirm</md-filled-tonal-button>
+    <md-text-button form="confirm-form" value="cancel">Cancel</md-text-button>
+    <md-filled-tonal-button form="confirm-form" value="confirm">Confirm</md-filled-tonal-button>
   </div>
 </md-dialog>
 ```
@@ -365,12 +485,33 @@ Two types:
 **A11y**: Dialog traps focus automatically. Use `slot="headline"` for accessible title.
 
 ### Bottom Sheet
-**No @material/web element yet.** Two variants: Standard (persistent, coexists with content) and Modal (blocks interaction, has scrim).
+**Compose**: `ModalBottomSheet`, `BottomSheetScaffold` (experimental) | **Web**: no element
+Two variants: Standard (persistent, coexists with content) and Modal (blocks interaction, has scrim).
+
+Use `rememberBottomSheetState`. `rememberModalBottomSheetState(skipPartiallyExpanded)` is deprecated; list the allowed values instead. A short sheet no longer drops the half-open stop by itself, so leave `PartiallyExpanded` out when you do not want it.
+
+```kotlin
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FilterSheet(onDismiss: () -> Unit) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded), // no half-open stop
+    )
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Button(onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } }) {
+            Text("Apply")
+        }
+    }
+}
+```
 
 ### Side Sheet
-**No @material/web element yet.** Two variants: Standard (docked alongside content) and Modal (overlays content with scrim).
+**No component in Compose or @material/web.** On expanded windows, use a supporting pane (see `layout-and-responsive.md`). Two variants: Standard (docked alongside content) and Modal (overlays content with scrim).
 
 ### Divider
+**Compose**: `HorizontalDivider`, `VerticalDivider` (`Divider` is deprecated)
 **Element**: `md-divider` | **Import**: `@material/web/divider/divider.js`
 
 | Attribute | Type | Description |
@@ -385,7 +526,7 @@ Two types:
 ```
 
 ### Carousel
-**No @material/web element yet.** Three configurations:
+**Compose**: `HorizontalMultiBrowseCarousel`, `HorizontalUncontainedCarousel`, `HorizontalCenteredHeroCarousel` | **Web**: no element. Three configurations:
 - **Multi-browse**: Multiple items visible, scrollable
 - **Uncontained**: Items extend beyond viewport edges
 - **Hero**: One large featured item with smaller previews
@@ -417,15 +558,28 @@ Two types:
 **A11y**: Wrap in `<label>` or use `aria-label`. Checkbox has built-in checkbox role.
 
 ### Chips
+**Compose**: `FilterChip`, `ElevatedFilterChip`, `InputChip`
+
+The 2026 expressive update covers **filter** and **input** chips: 12dp corners at rest, fully rounded when selected. Input chips for people are always fully rounded. The spec recommends replacing **assist** and **suggestion** chips with extra-small buttons (square shape, outlined or elevated).
+
+```kotlin
+FilterChip(
+    selected = selected,
+    onClick = onToggle,
+    label = { Text("Unread") },
+    shapes = FilterChipDefaults.shapes(), // 12dp corners, fully rounded when selected
+)
+```
+
 **Elements**: `md-chip-set`, `md-assist-chip`, `md-filter-chip`, `md-input-chip`, `md-suggestion-chip`
 **Import**: `@material/web/chips/*.js`
 
 | Variant | Element | Use |
 |---------|---------|-----|
-| Assist | `md-assist-chip` | Smart suggestions, shortcuts |
+| Assist (use a button instead) | `md-assist-chip` | Smart suggestions, shortcuts |
 | Filter | `md-filter-chip` | Filtering content, multi-select |
 | Input | `md-input-chip` | User input tokens (email recipients) |
-| Suggestion | `md-suggestion-chip` | Suggested responses, queries |
+| Suggestion (use a button instead) | `md-suggestion-chip` | Suggested responses, queries |
 
 ```html
 <md-chip-set>
@@ -435,15 +589,38 @@ Two types:
 </md-chip-set>
 
 <md-chip-set>
-  <md-input-chip label="user@example.com" removable></md-input-chip>
+  <md-input-chip label="user@example.com"></md-input-chip>
 </md-chip-set>
 ```
 
 ### Menu
+**Compose**: the baseline `DropdownMenu`, or the expressive **vertical menu** (recommended for new designs), which has groups with gaps and a clear selected state.
+
+```kotlin
+var open by remember { mutableStateOf(false) }
+Box {
+    IconButton(onClick = { open = true }) {
+        Icon(painterResource(R.drawable.more), contentDescription = "Sort")
+    }
+    DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
+            options.forEachIndexed { index, label ->
+                SelectableDropdownMenuItem(
+                    selected = index == sort,
+                    onClick = { onSort(index); open = false },
+                    text = { Text(label) },
+                    shapes = MenuDefaults.itemShape(index, options.size),
+                )
+            }
+        }
+    }
+}
+```
+
+For vibrant colors, pass `containerColor = MenuDefaults.groupVibrantContainerColor` to the group and `colors = MenuDefaults.selectableItemVibrantColors()` to the items. For a menu attached to a text field, use `ExposedDropdownMenuBox`.
+
 **Elements**: `md-menu`, `md-menu-item`, `md-sub-menu`
 **Import**: `@material/web/menu/menu.js`, `@material/web/menu/menu-item.js`
-
-**I/O 2026 note:** Expressive menus have updated Material guidance for more flexible, vibrant configurations. In Jetpack Compose, prefer current Material3 menu APIs and expressive variants when available in your BOM. On web, use `md-menu` / `md-menu-item` for token-backed menus, or build custom spec-aligned variants when expressive behavior is required.
 
 | Attribute (menu) | Type | Description |
 |-----------------|------|-------------|
@@ -487,6 +664,7 @@ Two types:
 **A11y**: Group radios in a container with `role="radiogroup"` and `aria-label`.
 
 ### Slider
+**Compose**: `Slider(state, onValueChange)`, `RangeSlider(state, onValueChange)`, `VerticalSlider`. Create the state with `rememberSliderState(value, steps, trackRange)`. The overloads that take a raw `value` are deprecated in 1.5.0.
 **Element**: `md-slider` | **Import**: `@material/web/slider/slider.js`
 
 | Attribute | Type | Description |
@@ -512,6 +690,7 @@ Two types:
 ```
 
 ### Switch
+**Compose**: `Switch(checked, onCheckedChange, thumbContent = { … })`
 **Element**: `md-switch` | **Import**: `@material/web/switch/switch.js`
 
 | Attribute | Type | Description |
@@ -551,7 +730,7 @@ Two types:
 | `supporting-text` | string | Helper text |
 | `prefix-text` | string | Prefix text |
 | `suffix-text` | string | Suffix text |
-| `max-length` | number | Character limit (shows counter) |
+| `maxlength` / `minlength` | number | Character limits (`maxlength` shows a counter) |
 | `rows` | number | Rows (for textarea) |
 
 ```html
@@ -577,7 +756,7 @@ Two types:
   type="password"
   error
   error-text="Password must be at least 8 characters"
-  min-length="8">
+  minlength="8">
 </md-outlined-text-field>
 
 <!-- Textarea -->
@@ -585,7 +764,7 @@ Two types:
   label="Message"
   type="textarea"
   rows="4"
-  max-length="500">
+  maxlength="500">
 </md-outlined-text-field>
 ```
 
@@ -593,45 +772,99 @@ Two types:
 
 #### Jetpack Compose
 
-Use **`OutlinedTextField`** / **`TextField`** from **`androidx.compose.material3`**. Prefer **state-based** APIs (`TextFieldState`, `rememberTextFieldState()`) when targeting current Material3 releases — see the [package overview](https://developer.android.com/reference/kotlin/androidx/compose/material3/package-summary). Map labels, supporting text, and error state to MD3 roles (`MaterialTheme.colorScheme`, `TextFieldDefaults`).
+Use **`OutlinedTextField`** / **`TextField`** with a `TextFieldState`. The `value` / `onValueChange` overloads still work in 1.5.0 and are deprecated in the 1.6.0 alphas, so write new code with state. For passwords, use `SecureTextField` or `OutlinedSecureTextField`.
 
 ```kotlin
-// Illustrative — API names vary slightly by Material3 version
-val state = rememberTextFieldState("")
-
+val email = rememberTextFieldState()
 OutlinedTextField(
-    state = state,
+    state = email,
+    modifier = Modifier.fillMaxWidth(),
     label = { Text("Email") },
-    supportingText = { if (isError) Text("Invalid email") },
+    supportingText = { if (isError) Text("Enter a valid email") },
     isError = isError,
-    modifier = Modifier.fillMaxWidth()
+    lineLimits = TextFieldLineLimits.SingleLine,
+)
+
+// Expressive style: fully rounded, tonal, label inside the container
+TextField(
+    state = rememberTextFieldState(),
+    label = { Text("City") },
+    labelPosition = TextFieldLabelPosition.Inside(),
+    shape = TextFieldDefaults.roundedShape,
+    colors = TextFieldDefaults.tonalColors(),
 )
 ```
 
+The expressive style (June 2026) is fully rounded, has no active indicator line, and keeps the label inside the container for both filled and outlined fields.
+
 ### Date Picker
-**No @material/web element yet.** Three configurations:
+**Compose**: `DatePicker` or `DateRangePicker` in a `DatePickerDialog` | **Web**: no element. Three configurations:
 - **Docked**: Inline calendar attached to input
 - **Modal**: Full dialog for date selection
 - **Range**: Select a date range
 
 ### Time Picker
-**No @material/web element yet.** Two configurations:
-- **Docked**: Inline time input
-- **Modal**: Clock dial in dialog
+**Compose**: see below | **Web**: no element. Three variants:
+
+| Variant | Use | Compose |
+|---------|-----|---------|
+| Scroll | Inline, in a page, list or sheet | `TimeScroll` |
+| Dial | In a modal | `TimePicker` in a `TimePickerDialog` |
+| Input | Typing; offer it as a switch from the other two | `TimeInput` |
+
+The overloads with `shapes` use the expressive style from October 2026, which Compose calls "vibrant".
+
+```kotlin
+val time = rememberTimePickerState(initialHour = 9, initialMinute = 30)
+TimeScroll(state = time, shapes = TimePickerDefaults.shapes()) // inline
+TimePicker(state = time, shapes = TimePickerDefaults.shapes()) // dial, inside a dialog
+```
+
+### Scroll Field
+**Compose**: `ScrollField` | **Web**: no element
+New in 2026. The user scrolls or types a number. Sizes: small (1–2 digits), medium (3), large (4). The list can be finite or loop. Combine several fields for values such as minutes and seconds.
+
+```kotlin
+val minutes = rememberScrollFieldState(itemCount = 60, index = 30)
+ScrollField(state = minutes, contentDescription = "Minutes")
+```
 
 ## Navigation
 
-### App Bar (Top)
-**No @material/web element yet.** Four variants:
+### App Bar
+Four variants. The medium and large bars from before May 2025 are replaced by the flexible versions, which are shorter, wrap long titles, and support a subtitle and a centered title.
 
-| Variant | Height | Title position | Scroll behavior |
-|---------|--------|---------------|----------------|
-| Center-aligned | 64dp | Center | Elevate on scroll |
-| Small | 64dp | Left | Elevate on scroll |
-| Medium | 112dp | Left, bottom | Collapse to small on scroll |
-| Large | 152dp | Left, bottom | Collapse to small on scroll |
+| Variant | Height (with subtitle) | Compose |
+|---------|------------------------|---------|
+| Search | — | `AppBarWithSearch` (experimental) |
+| Small | 64dp | `TopAppBar` |
+| Medium flexible | 112dp (136dp) | `MediumFlexibleTopAppBar` |
+| Large flexible | 120dp (152dp) | `LargeFlexibleTopAppBar` |
 
-**Jetpack Compose:** `TopAppBar`, `CenterAlignedTopAppBar`, `MediumTopAppBar`, `LargeTopAppBar`, and expressive variants (e.g. large flexible) may require **`@OptIn(ExperimentalMaterial3ExpressiveApi::class)`** depending on BOM — check your `material3` version.
+On scroll, the bar changes from `surface` to `surface-container`. It has no shadow.
+
+```kotlin
+val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+Scaffold(
+    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+    topBar = {
+        MediumFlexibleTopAppBar(
+            title = { Text("Trips") },
+            subtitle = { Text("3 upcoming") },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(painterResource(R.drawable.arrow_back), contentDescription = "Back")
+                }
+            },
+            scrollBehavior = scrollBehavior,
+        )
+    },
+) { innerPadding -> body(innerPadding) }
+```
+
+Use an app bar for the title and one or two actions. Put page actions in a [toolbar](#toolbar).
+
+**Web**: no element.
 
 ```html
 <header class="md3-top-app-bar md3-top-app-bar--small">
@@ -660,8 +893,24 @@ OutlinedTextField(
 ```
 
 ### Navigation Bar
-**Element**: `md-navigation-bar` | **Import**: `@material/web/navigation/navigation-bar.js`
-**Use when**: 3–5 primary destinations, mobile/compact screens, persistent.
+**Compose**: `ShortNavigationBar` (64dp, the flexible bar). The baseline `NavigationBar` (80dp) is no longer recommended.
+**Element**: `md-navigation-bar`, `md-navigation-tab` *(labs)* | **Import**: `@material/web/labs/navigationbar/navigation-bar.js`, `@material/web/labs/navigationtab/navigation-tab.js`
+**Use when**: 3–5 primary destinations, compact or medium windows.
+
+```kotlin
+ShortNavigationBar {
+    Destination.entries.forEach { destination ->
+        ShortNavigationBarItem(
+            selected = destination == current,
+            onClick = { onSelect(destination) },
+            icon = { Icon(painterResource(destination.icon), contentDescription = null) },
+            label = { Text(destination.label) },
+        )
+    }
+}
+```
+
+At medium width, set `iconPosition = NavigationItemIconPosition.Start` to place the icon beside the label.
 
 ```html
 <md-navigation-bar>
@@ -680,84 +929,39 @@ OutlinedTextField(
 </md-navigation-bar>
 ```
 
-### Navigation Drawer
-**Element**: `md-navigation-drawer` | **Import**: `@material/web/navigation/navigation-drawer.js`
-**Use when**: Many destinations, larger screens, can be modal or persistent.
-
-| Attribute | Type | Description |
-|-----------|------|-------------|
-| `opened` | boolean | Open state |
-| `type` | string | `standard` or `modal` |
-
-```html
-<md-navigation-drawer opened>
-  <div slot="headline">Mail</div>
-  <md-list>
-    <md-list-item type="button" active>
-      <md-icon slot="start">inbox</md-icon>
-      Inbox
-    </md-list-item>
-    <md-list-item type="button">
-      <md-icon slot="start">send</md-icon>
-      Sent
-    </md-list-item>
-  </md-list>
-</md-navigation-drawer>
-```
-
 ### Navigation Rail
-**No @material/web element yet.** Use when: 3–7 destinations, medium screens (600–839dp), persistent side navigation.
+**Compose**: `WideNavigationRail`, `ModalWideNavigationRail` | **Web**: no element. CSS version in `navigation-patterns.md`
+**Use when**: 3–7 destinations, medium windows and wider.
 
-```html
-<nav class="md3-nav-rail" aria-label="Main">
-  <md-fab size="small" variant="tertiary" aria-label="Compose">
-    <md-icon slot="icon">edit</md-icon>
-  </md-fab>
-  <div class="md3-nav-rail__items">
-    <a href="/" class="md3-nav-rail__item md3-nav-rail__item--active" aria-current="page">
-      <md-icon>home</md-icon>
-      <span>Home</span>
-    </a>
-    <a href="/search" class="md3-nav-rail__item">
-      <md-icon>search</md-icon>
-      <span>Search</span>
-    </a>
-  </div>
-</nav>
-```
+The rail is **collapsed** (96dp) or **expanded** (220–360dp) and can animate between the two. The expanded rail replaces the navigation drawer. See `navigation-patterns.md` for code.
 
-```css
-.md3-nav-rail {
-  width: 80px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px 0;
-  gap: 12px;
-  background: var(--md-sys-color-surface);
-}
-.md3-nav-rail__items { display: flex; flex-direction: column; gap: 12px; }
-.md3-nav-rail__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 0;
-  text-decoration: none;
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-label-medium);
-}
-.md3-nav-rail__item--active { color: var(--md-sys-color-on-surface); }
-```
+### Navigation Drawer
+**No longer recommended.** Use an expanded navigation rail. For existing screens, Compose keeps `ModalNavigationDrawer`, `DismissibleNavigationDrawer` and `PermanentNavigationDrawer`. The web has `md-navigation-drawer` and `md-navigation-drawer-modal` in `@material/web/labs/navigationdrawer/`.
 
 ### Search
-**No @material/web element yet.** Two patterns:
-- **Search bar**: Persistent search field in top app bar area
-- **Search view**: Expandable search overlay with suggestions
+**Compose**: `SearchBar` (collapsed) with `ExpandedFullScreenSearchBar` or `ExpandedDockedSearchBar` | **Web**: no element
+Styles: **contained** (recommended, keeps a filled search container when open: `ExpandedFullScreenContainedSearchBar`) or **divided**. Use the docked version on expanded windows.
 
-**I/O 2026 note:** Expressive search and search app bar guidance adds a refreshed visual style, motion, and more flexible trailing icon behavior. In Jetpack Compose, use the current Material3 search APIs and expressive app bar variants where available. On web, implement search as a custom component using MD3 shape, color, spacing, and motion tokens.
+```kotlin
+val searchState = rememberSearchBarState()
+val query = rememberTextFieldState()
+val inputField = @Composable {
+    SearchBarDefaults.InputField(
+        textFieldState = query,
+        searchBarState = searchState,
+        onSearch = onSearch,
+        placeholder = { Text("Search mail") },
+        leadingIcon = { Icon(painterResource(R.drawable.search), contentDescription = null) },
+    )
+}
+SearchBar(state = searchState, inputField = inputField)
+ExpandedFullScreenSearchBar(state = searchState, inputField = inputField) {
+    // Suggestions or results
+}
+```
 
 ### Tabs
+**Compose**: `PrimaryTabRow`, `SecondaryTabRow`, and `PrimaryScrollableTabRow` / `SecondaryScrollableTabRow` (`TabRow` is deprecated)
 **Elements**: `md-tabs`, `md-primary-tab`, `md-secondary-tab`
 **Import**: `@material/web/tabs/tabs.js`, `@material/web/tabs/primary-tab.js`, `@material/web/tabs/secondary-tab.js`
 
@@ -786,15 +990,53 @@ OutlinedTextField(
 **A11y**: Tab set has built-in tablist role. Connect tabs to panels with `aria-controls`.
 
 ### Toolbar
-**No @material/web element yet.** Displays frequently used actions relevant to current page context. Typically placed below top app bar or in contextual positions.
+**Compose**: docked `FlexibleBottomAppBar` (64dp), floating `HorizontalFloatingToolbar` / `VerticalFloatingToolbar` | **Web**: no element
+**Use when**: The page has several actions. The docked toolbar replaces the bottom app bar (80dp). Do not show a toolbar and a navigation bar at the same time.
+
+```kotlin
+HorizontalFloatingToolbar(
+    expanded = true,
+    floatingActionButton = {
+        FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onAdd) {
+            Icon(painterResource(R.drawable.add), contentDescription = "Add")
+        }
+    },
+    colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+) {
+    IconButton(onClick = onEdit) {
+        Icon(painterResource(R.drawable.edit), contentDescription = "Edit")
+    }
+    IconButton(onClick = onShare) {
+        Icon(painterResource(R.drawable.share), contentDescription = "Share")
+    }
+}
+```
+
+Use the standard colors by default, and vibrant (as above) to stress the actions.
 
 ## Data Display
 
 ### List
+**Compose**: `ListItem`, `SegmentedListItem`. Expressive lists are recommended for new designs, in a standard or segmented style.
+
+```kotlin
+LazyColumn(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+    itemsIndexed(mails) { index, mail ->
+        SegmentedListItem(
+            selected = mail.id == selectedId,
+            onClick = { onOpen(mail.id) },
+            shapes = ListItemDefaults.segmentedShapes(index = index, count = mails.size),
+            leadingContent = { Icon(painterResource(R.drawable.mail), contentDescription = null) },
+            supportingContent = { Text(mail.subject) },
+        ) { Text(mail.sender) }
+    }
+}
+```
+
+There are overloads for a plain row, `onClick`, `selected` and `checked`. The old `ListItem(headlineContent = …)` is deprecated; the headline is now the trailing `content` lambda.
+
 **Elements**: `md-list`, `md-list-item`
 **Import**: `@material/web/list/list.js`, `@material/web/list/list-item.js`
-
-**I/O 2026 note:** Expressive lists add more vibrant styles and flexible item configurations. In Compose, prefer Material3 list patterns and keep spacing, leading/trailing content, supporting text, and dividers token-driven. On web, `md-list` is useful for standard lists; custom CSS may be needed for expressive list treatments.
 
 | Attribute (list-item) | Type | Description |
 |----------------------|------|-------------|

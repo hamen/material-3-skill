@@ -4,41 +4,54 @@ Guide for choosing and implementing Material Design 3 navigation components.
 
 ## Jetpack Compose (primary)
 
-Use **`androidx.compose.material3`**: `NavigationBar`, `NavigationRail`, `NavigationDrawerItem`, `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `PermanentNavigationDrawer`, `NavigationBarItem`, `NavigationRailItem`, top app bars (`TopAppBar`, `CenterAlignedTopAppBar`, `LargeTopAppBar`, expressive variants per BOM), and **`Scaffold`** (`bottomBar`, `floatingActionButton`, `snackbarHost`).
+Checked against `material3` 1.5.0, `material3.adaptive` 1.3.0 and Navigation 3 1.2.2.
 
-Wire destinations with **Navigation Compose** (`NavHost`, `composable`, `rememberNavController`). For **adaptive** UIs, use **`calculateWindowSizeClass`**, **`androidx.compose.material3.adaptive`**, or **`currentWindowAdaptiveInfo`** / **`NavigableListDetailPaneScaffold`** (names and packages depend on your BOM — check [Android Developers](https://developer.android.com/jetpack/androidx/releases/compose-material3)).
+| Need | Use |
+|------|-----|
+| Navigation that adapts to the window | `NavigationSuiteScaffold` (code in the App Shell section of `SKILL.md`) |
+| Navigation bar | `ShortNavigationBar` + `ShortNavigationBarItem` |
+| Navigation rail | `WideNavigationRail`, `ModalWideNavigationRail` + `WideNavigationRailItem` |
+| Destinations and back stack | Navigation 3: `NavDisplay`. Existing apps can stay on Navigation Compose (`NavHost`) |
+| List-detail, supporting pane | `rememberListDetailSceneStrategy`, `rememberSupportingPaneSceneStrategy` |
 
-Material's [I/O 2026 update](https://m3.material.io/blog/whats-new-at-io26) adds expressive/adaptive emphasis:
+`NavigationBar`, `NavigationRail` and the drawer composables still work, but the spec no longer recommends them.
 
-- Prefer expressive/adaptive scaffolds for mobile, desktop, foldables, watches, and XR rather than scaling one phone navigation model upward.
-- Expressive search and search app bars have refreshed visual style, motion, and more flexible trailing icon behavior. Use current Compose Material3 APIs where available; use web/CSS approximations only when targeting web.
-- Keep navigation spacing on the 8dp spacing system so rail/drawer/app-bar gaps can adapt by device class and density.
+### Navigation 3 with a list-detail scene
+
+Add `androidx.navigation3:navigation3-ui` and `androidx.compose.material3.adaptive:adaptive-navigation3`. The scene strategy shows both panes when there is room and one pane when there is not. The back stack does not change.
 
 ```kotlin
-// Conceptual — adapt routes and selection to your app
-Scaffold(
-    bottomBar = {
-        NavigationBar {
-            destinations.forEach { dest ->
-                NavigationBarItem(
-                    selected = currentRoute == dest.route,
-                    onClick = { navController.navigate(dest.route) },
-                    icon = { Icon(dest.icon, contentDescription = dest.label) },
-                    label = { Text(dest.label) }
-                )
+data object Inbox
+data class Message(val id: String)
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+fun MailNavigation() {
+    val backStack = remember { mutableStateListOf<Any>(Inbox) }
+    val listDetail = rememberListDetailSceneStrategy<Any>()
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        sceneStrategies = listOf(listDetail),
+        entryProvider = entryProvider {
+            entry<Inbox>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = { Text("Select a message") },
+                ),
+            ) {
+                InboxScreen(onOpen = { id -> backStack.add(Message(id)) })
             }
-        }
-    }
-) { innerPadding ->
-    NavHost(
-        navController = navController,
-        startDestination = "home",
-        modifier = Modifier.padding(innerPadding)
-    ) { /* composable routes */ }
+            entry<Message>(metadata = ListDetailSceneStrategy.detailPane()) { message ->
+                MessageScreen(message.id)
+            }
+        },
+    )
 }
 ```
 
-**Web (limited):** The HTML/`@material/web` sections below remain useful for token-backed sites; [Material Web is maintenance-only](https://m3.material.io/develop/web).
+- The strategy opens two panes from expanded width (840dp). To allow two panes at medium width for low-density content, pass a different `directive`.
+- `NavDisplay` supports predictive back.
+- To keep the back stack after process death, make the keys `@Serializable` `NavKey` types and use `rememberNavBackStack`.
 
 ---
 
@@ -48,254 +61,124 @@ Scaffold(
 
 ```
 How many primary destinations?
-├── 2 destinations → Tabs (primary)
-├── 3–5 destinations
-│   ├── Compact screen (<600dp) → Navigation Bar (bottom)
-│   ├── Medium screen (600–839dp) → Navigation Rail (side)
-│   └── Expanded+ screen (840dp+) → Navigation Drawer (side) or Rail
-├── 6+ destinations
-│   ├── Compact → Navigation Drawer (modal)
-│   ├── Medium → Navigation Drawer (standard) or Rail + overflow menu
-│   └── Expanded+ → Navigation Drawer (standard)
-└── Hierarchical (nested sections)
-    └── Navigation Drawer with sections
+├── 2 → Primary tabs
+├── 3–5
+│   ├── Compact (<600dp) → Navigation bar
+│   ├── Medium (600–839dp) → Collapsed rail, or navigation bar with horizontal items
+│   ├── Expanded (840–1199dp) → Collapsed rail
+│   └── Large and extra-large (1200dp+) → Expanded rail
+├── 6–7
+│   ├── Compact → Modal expanded rail, opened from a menu button
+│   └── Medium and up → Collapsed rail that can expand
+└── 8 or more → Too many. Nest some destinations inside others (tabs, lists), then choose again
 ```
 
 ### Quick Reference
 
-| Component | Destinations | Screen Size | Persistence | Position |
-|-----------|-------------|-------------|-------------|----------|
-| Navigation Bar | 3–5 | Compact | Persistent | Bottom |
-| Navigation Rail | 3–7 | Medium | Persistent | Side (start) |
-| Navigation Drawer | Unlimited | Expanded+ | Standard or Modal | Side (start) |
-| Tabs | 2+ related views | Any | Persistent | Top (below app bar) |
-| Bottom App Bar | — (contextual actions) | Compact | Persistent | Bottom |
+| Component | Destinations | Window | Position |
+|-----------|-------------|--------|----------|
+| Navigation bar | 3–5 | Compact, medium | Bottom |
+| Collapsed navigation rail | 3–7 | Medium, expanded | Side (start) |
+| Expanded navigation rail | 3–7 | Large and up; modal on any width | Side (start) |
+| Tabs | 2+ related views | Any | Below the app bar |
+| Toolbar | None. It holds actions | Any. Not together with a navigation bar | Bottom or floating |
+
+The navigation drawer and the bottom app bar are no longer recommended. An expanded rail replaces the drawer. A docked toolbar replaces the bottom app bar.
 
 ## Navigation Bar
 
-**Use when**: 3–5 primary destinations on compact (mobile) screens.
-**Position**: Bottom of screen, always visible.
+**Use when**: 3–5 primary destinations on compact and medium windows.
+**Position**: Bottom of the window.
 
-### Anatomy
-- Fixed at bottom, full width
-- 3–5 navigation items with icon + label
-- Active item shows filled icon + indicator pill
-- Height: 80dp
+- Height: 64dp (flexible). The 80dp baseline bar is no longer recommended.
+- Container: `surface-container`.
+- Items: icon above label at compact width, icon beside label at medium width.
+- Active item: filled icon in `on-secondary-container`, on a full-round `secondary-container` indicator. The indicator is 56×32dp for vertical items and 40dp high for horizontal items. The label is `secondary`.
+- Always show labels. Use outlined icons for inactive items.
 
-### Implementation
-
-```html
-<md-navigation-bar active-index="0">
-  <md-navigation-tab label="Home" active-icon="home" inactive-icon="home">
-    <md-icon slot="active-icon">home</md-icon>
-    <md-icon slot="inactive-icon">home</md-icon>
-  </md-navigation-tab>
-  <md-navigation-tab label="Search">
-    <md-icon slot="active-icon">search</md-icon>
-    <md-icon slot="inactive-icon">search</md-icon>
-  </md-navigation-tab>
-  <md-navigation-tab label="Notifications">
-    <md-icon slot="active-icon">notifications</md-icon>
-    <md-icon slot="inactive-icon">notifications</md-icon>
-  </md-navigation-tab>
-  <md-navigation-tab label="Profile">
-    <md-icon slot="active-icon">person</md-icon>
-    <md-icon slot="inactive-icon">person</md-icon>
-  </md-navigation-tab>
-</md-navigation-bar>
-```
-
-### Styling
-
-```css
-md-navigation-bar {
-  --md-navigation-bar-container-color: var(--md-sys-color-surface-container);
+```kotlin
+ShortNavigationBar {
+    Destination.entries.forEach { destination ->
+        ShortNavigationBarItem(
+            selected = destination == current,
+            onClick = { onSelect(destination) },
+            icon = { Icon(painterResource(destination.icon), contentDescription = null) },
+            label = { Text(destination.label) },
+        )
+    }
 }
 ```
 
-### Guidelines
-- Always show labels (don't use icon-only)
-- Use filled icons for active state, outlined for inactive
-- Don't use for fewer than 3 or more than 5 destinations
-- Hide on scroll down in content-heavy screens (optional)
-- Elevation level 2 (3dp)
+**Web**: `md-navigation-bar` and `md-navigation-tab` exist only in `@material/web/labs` and follow the older style. The web shell at the end of this page uses plain HTML and tokens instead.
 
 ## Navigation Rail
 
-**Use when**: 3–7 primary destinations on medium screens (tablets).
-**Position**: Start edge (left in LTR), always visible.
+**Use when**: 3–7 primary destinations on medium windows and wider.
+**Position**: Start edge (left in LTR).
 
-### Anatomy
-- Width: 80dp
-- Optional FAB at top
-- Navigation items vertically stacked
-- Active item shows indicator pill
+| | Collapsed | Expanded |
+|---|-----------|----------|
+| Width | 96dp (80dp narrow option) | 220–360dp |
+| Item layout | Icon above label | Icon beside label |
+| Indicator | 56×32dp, behind the icon | 56dp high, behind icon and label |
+| Label style | Label medium, active in `secondary` | Label large, active in `on-secondary-container` |
 
-### Implementation
+- Container: `surface`, elevation 0. The modal expanded rail uses `surface-container` with a scrim and large (16dp) corners.
+- Put a menu button at the top if the rail can expand, then an optional FAB or extended FAB, then the items.
+- A modal expanded rail works at every width, and it is the replacement for a modal drawer on phones.
 
-```html
-<nav class="md3-nav-rail" aria-label="Main navigation">
-  <!-- Optional FAB -->
-  <md-fab size="small" variant="tertiary" aria-label="Compose">
-    <md-icon slot="icon">edit</md-icon>
-  </md-fab>
-
-  <div class="md3-nav-rail__items" role="tablist">
-    <a href="/" class="md3-nav-rail__item" role="tab" aria-selected="true" aria-current="page">
-      <div class="md3-nav-rail__indicator">
-        <md-icon>home</md-icon>
-      </div>
-      <span class="md3-nav-rail__label">Home</span>
-    </a>
-    <a href="/search" class="md3-nav-rail__item" role="tab" aria-selected="false">
-      <div class="md3-nav-rail__indicator">
-        <md-icon>search</md-icon>
-      </div>
-      <span class="md3-nav-rail__label">Search</span>
-    </a>
-    <a href="/settings" class="md3-nav-rail__item" role="tab" aria-selected="false">
-      <div class="md3-nav-rail__indicator">
-        <md-icon>settings</md-icon>
-      </div>
-      <span class="md3-nav-rail__label">Settings</span>
-    </a>
-  </div>
-</nav>
-```
-
-```css
-.md3-nav-rail {
-  width: 80px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px 0;
-  gap: 12px;
-  background: var(--md-sys-color-surface);
-  border-right: 1px solid var(--md-sys-color-outline-variant);
-}
-
-.md3-nav-rail__items {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: center;
-}
-
-.md3-nav-rail__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-decoration: none;
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-label-medium);
-  cursor: pointer;
-  width: 56px;
-}
-
-.md3-nav-rail__indicator {
-  width: 56px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--md-sys-shape-corner-full);
-}
-
-.md3-nav-rail__item[aria-selected="true"] .md3-nav-rail__indicator {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-
-.md3-nav-rail__item[aria-selected="true"] {
-  color: var(--md-sys-color-on-surface);
+```kotlin
+val railState = rememberWideNavigationRailState()
+val scope = rememberCoroutineScope()
+val expanded = railState.targetValue == WideNavigationRailValue.Expanded
+WideNavigationRail(
+    state = railState,
+    header = {
+        IconButton(onClick = { scope.launch { railState.toggle() } }) {
+            Icon(
+                painterResource(R.drawable.list),
+                contentDescription = if (expanded) "Collapse menu" else "Expand menu",
+            )
+        }
+    },
+) {
+    Destination.entries.forEach { destination ->
+        WideNavigationRailItem(
+            railExpanded = expanded,
+            selected = destination == current,
+            onClick = { onSelect(destination) },
+            icon = { Icon(painterResource(destination.icon), contentDescription = null) },
+            label = { Text(destination.label) },
+        )
+    }
 }
 ```
 
-### Guidelines
-- Align items to top (below optional FAB)
-- Show labels always (optional to hide, but recommended to show)
-- FAB at top is optional but common
-- Elevation level 0
+For the modal version, use `ModalWideNavigationRail` with the same items.
 
 ## Navigation Drawer
 
-**Use when**: Many destinations, expanded screens, or deep hierarchies.
-**Position**: Start edge, standard (persistent) or modal (overlay).
+**No longer recommended.** Use an expanded rail (standard or modal). When you maintain an existing drawer: width 360dp, large corners on the end side, `secondary-container` for the active item, dividers and headers between groups.
 
-### Standard Drawer (Persistent)
+## App Bar
 
-Always visible alongside content. Width: 360dp.
-
-```html
-<div class="md3-layout">
-  <md-navigation-drawer opened>
-    <div slot="headline">App Name</div>
-    <md-list>
-      <md-list-item type="button" active>
-        <md-icon slot="start">inbox</md-icon>
-        <div slot="headline">Inbox</div>
-        <div slot="trailing-supporting-text">24</div>
-      </md-list-item>
-      <md-list-item type="button">
-        <md-icon slot="start">send</md-icon>
-        <div slot="headline">Sent</div>
-      </md-list-item>
-      <md-divider></md-divider>
-      <md-list-item type="button">
-        <md-icon slot="start">drafts</md-icon>
-        <div slot="headline">Drafts</div>
-      </md-list-item>
-    </md-list>
-  </md-navigation-drawer>
-  <main class="md3-content">
-    <!-- Page content -->
-  </main>
-</div>
-```
-
-### Modal Drawer (Overlay)
-
-Overlays content with a scrim. Used on smaller screens or when content space is limited.
-
-```html
-<md-navigation-drawer type="modal" id="nav-drawer">
-  <!-- Same content as standard -->
-</md-navigation-drawer>
-
-<script>
-  // Toggle drawer
-  document.getElementById('menu-btn').addEventListener('click', () => {
-    const drawer = document.getElementById('nav-drawer');
-    drawer.opened = !drawer.opened;
-  });
-</script>
-```
-
-### Guidelines
-- Standard drawer uses `surface-container` background
-- Modal drawer has elevation level 1 and scrim overlay
-- Group destinations with dividers and section headers
-- Active item uses `secondary-container` background
-- Shape: `large` on end corners (right edge in LTR)
-
-## Top App Bar
-
-**Use when**: Every screen needs a title and optional actions.
-
-**I/O 2026 note:** Search app bars are part of the current expressive search guidance. In Compose, check your Material3 BOM for expressive app bar and search APIs before hand-rolling. For web, combine a token-backed top app bar with a custom search field/view because Material Web does not expose full expressive search parity.
+**Use when**: A screen needs a title and one or two actions. Put more actions in a toolbar.
 
 ### Variants
 
-| Variant | Title | Height | Scroll Behavior |
-|---------|-------|--------|----------------|
-| Center-aligned | Center | 64dp | Elevates to level 2 on scroll |
-| Small | Start-aligned | 64dp | Elevates to level 2 on scroll |
-| Medium | Bottom, start-aligned | 112dp | Collapses to 64dp on scroll |
-| Large | Bottom, start-aligned | 152dp | Collapses to 64dp on scroll |
+| Variant | Height (with subtitle) | On scroll |
+|---------|------------------------|-----------|
+| Search | — | Holds a search bar in place of the title |
+| Small | 64dp | Container color changes |
+| Medium flexible | 112dp (136dp) | Collapses to 64dp |
+| Large flexible | 120dp (152dp) | Collapses to 64dp |
 
-### Implementation
+- Text can be start-aligned or centered in every variant. "Center-aligned" is no longer a separate variant.
+- On scroll the container changes from `surface` to `surface-container`. There is no shadow.
+- The baseline medium (112dp) and large (152dp) bars are no longer recommended.
+- Compose code: `component-catalog.md`, App Bar.
+
+### Web implementation
 
 ```html
 <!-- Small app bar -->
@@ -312,7 +195,7 @@ Overlays content with a scrim. Used on smaller screens or when content space is 
   </md-icon-button>
 </header>
 
-<!-- Medium app bar (collapsed state shown; expand on scroll-to-top) -->
+<!-- Medium flexible app bar (expanded state; collapse to 64px on scroll) -->
 <header class="md3-top-app-bar md3-top-app-bar--medium">
   <div class="md3-top-app-bar__row">
     <md-icon-button aria-label="Back"><md-icon>arrow_back</md-icon></md-icon-button>
@@ -342,7 +225,7 @@ Overlays content with a scrim. Used on smaller screens or when content space is 
   margin: 0;
 }
 
-/* Scrolled state: elevate */
+/* Scrolled state: change the container color, no shadow */
 .md3-top-app-bar--scrolled {
   background: var(--md-sys-color-surface-container);
 }
@@ -351,7 +234,7 @@ Overlays content with a scrim. Used on smaller screens or when content space is 
 ### Scroll Behavior
 
 ```javascript
-// Elevate app bar on scroll
+// Change the container color on scroll
 const appBar = document.querySelector('.md3-top-app-bar');
 window.addEventListener('scroll', () => {
   appBar.classList.toggle('md3-top-app-bar--scrolled', window.scrollY > 0);
@@ -366,6 +249,8 @@ window.addEventListener('scroll', () => {
 
 - **Primary tabs**: Top-level content switching (Flights / Hotels / Explore)
 - **Secondary tabs**: Sub-sections within primary content
+
+Compose: `PrimaryTabRow`, `SecondaryTabRow` and their scrollable versions. `TabRow` and `ScrollableTabRow` are deprecated.
 
 ```html
 <!-- Primary tabs -->
@@ -415,132 +300,125 @@ window.addEventListener('scroll', () => {
 
 ## Responsive Navigation Pattern
 
-The key MD3 pattern: navigation component transforms across breakpoints.
-
-### Mobile → Tablet → Desktop
+The navigation component changes with the window. The destinations and their order stay the same.
 
 ```
-Compact (<600dp):   Navigation Bar (bottom)
-Medium (600–839dp): Navigation Rail (side)
-Expanded (840dp+):  Navigation Drawer (side, standard)
+Compact (<600dp):                    Navigation bar
+Medium and expanded (600–1199dp):    Collapsed rail
+Large and extra-large (1200dp+):     Expanded rail
 ```
 
-### CSS Implementation
+`NavigationSuiteScaffold` makes the first two changes for you. It never picks the expanded rail by default. Pass `navigationSuiteType = NavigationSuiteType.WideNavigationRailExpanded` when you want it.
 
-```css
-/* Hide all nav variants by default */
-.md3-nav-bar,
-.md3-nav-rail,
-.md3-nav-drawer { display: none; }
+### Web shell
 
-/* Compact: show bottom navigation bar */
-@media (max-width: 599px) {
-  .md3-nav-bar { display: flex; }
-  .md3-app { flex-direction: column; }
-}
-
-/* Medium: show navigation rail */
-@media (min-width: 600px) and (max-width: 839px) {
-  .md3-nav-rail { display: flex; }
-  .md3-app { flex-direction: row; }
-}
-
-/* Expanded+: show navigation drawer */
-@media (min-width: 840px) {
-  .md3-nav-drawer { display: flex; }
-  .md3-app { flex-direction: row; }
-}
-```
-
-### Complete Responsive Shell
+One `<nav>` with one list of links. CSS turns it into a bar, a collapsed rail or an expanded rail, so there is no duplicate markup to keep in sync.
 
 ```html
 <div class="md3-app">
-  <!-- Navigation drawer (expanded+) -->
-  <aside class="md3-nav-drawer">
-    <md-navigation-drawer opened>
-      <div slot="headline">My App</div>
-      <md-list>
-        <md-list-item type="button" active>
-          <md-icon slot="start">home</md-icon>Home
-        </md-list-item>
-        <md-list-item type="button">
-          <md-icon slot="start">search</md-icon>Search
-        </md-list-item>
-        <md-list-item type="button">
-          <md-icon slot="start">settings</md-icon>Settings
-        </md-list-item>
-      </md-list>
-    </md-navigation-drawer>
-  </aside>
-
-  <!-- Navigation rail (medium) -->
-  <nav class="md3-nav-rail" aria-label="Main">
-    <md-fab size="small" aria-label="New"><md-icon slot="icon">add</md-icon></md-fab>
-    <a class="md3-nav-rail__item active"><md-icon>home</md-icon><span>Home</span></a>
-    <a class="md3-nav-rail__item"><md-icon>search</md-icon><span>Search</span></a>
-    <a class="md3-nav-rail__item"><md-icon>settings</md-icon><span>Settings</span></a>
+  <nav class="md3-nav" aria-label="Main">
+    <a class="md3-nav__item" href="/" aria-current="page">
+      <span class="md3-nav__icon"><md-icon>home</md-icon></span>
+      <span class="md3-nav__label">Home</span>
+    </a>
+    <a class="md3-nav__item" href="/search">
+      <span class="md3-nav__icon"><md-icon>search</md-icon></span>
+      <span class="md3-nav__label">Search</span>
+    </a>
+    <a class="md3-nav__item" href="/settings">
+      <span class="md3-nav__icon"><md-icon>settings</md-icon></span>
+      <span class="md3-nav__label">Settings</span>
+    </a>
   </nav>
 
-  <!-- Main content -->
-  <main class="md3-main">
+  <div class="md3-main">
     <header class="md3-top-app-bar">
-      <md-icon-button class="md3-menu-btn" aria-label="Menu"><md-icon>menu</md-icon></md-icon-button>
       <h1 class="md3-top-app-bar__title">Home</h1>
     </header>
-    <div class="md3-body">
-      <!-- Page content -->
-    </div>
-  </main>
-
-  <!-- Navigation bar (compact) -->
-  <md-navigation-bar class="md3-nav-bar">
-    <md-navigation-tab label="Home" active>
-      <md-icon slot="active-icon">home</md-icon>
-      <md-icon slot="inactive-icon">home</md-icon>
-    </md-navigation-tab>
-    <md-navigation-tab label="Search">
-      <md-icon slot="active-icon">search</md-icon>
-      <md-icon slot="inactive-icon">search</md-icon>
-    </md-navigation-tab>
-    <md-navigation-tab label="Settings">
-      <md-icon slot="active-icon">settings</md-icon>
-      <md-icon slot="inactive-icon">settings</md-icon>
-    </md-navigation-tab>
-  </md-navigation-bar>
+    <main class="md3-body"><!-- Page content --></main>
+  </div>
 </div>
 ```
 
 ```css
 .md3-app {
   display: flex;
-  min-height: 100vh;
+  flex-direction: column-reverse; /* compact: bar at the bottom */
+  height: 100dvh;
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
 }
 
-.md3-main { flex: 1; display: flex; flex-direction: column; }
-.md3-body { flex: 1; padding: 16px; }
+.md3-main { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+.md3-body { padding: 16px; }
 
-/* Compact */
-@media (max-width: 599px) {
-  .md3-app { flex-direction: column; }
-  .md3-nav-rail, .md3-nav-drawer { display: none; }
-  .md3-nav-bar { display: flex; order: 1; }
-  .md3-menu-btn { display: none; }
+/* Compact: navigation bar */
+.md3-nav {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--md-sys-color-surface-container);
 }
 
-/* Medium */
-@media (min-width: 600px) and (max-width: 839px) {
-  .md3-nav-bar, .md3-nav-drawer { display: none; }
-  .md3-nav-rail { display: flex; }
-  .md3-menu-btn { display: none; }
+.md3-nav__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
+  text-decoration: none;
 }
 
-/* Expanded+ */
-@media (min-width: 840px) {
-  .md3-nav-bar, .md3-nav-rail { display: none; }
-  .md3-nav-drawer { display: flex; }
-  .md3-menu-btn { display: none; }
+.md3-nav__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.md3-nav__item[aria-current="page"] { color: var(--md-sys-color-secondary); }
+.md3-nav__item[aria-current="page"] .md3-nav__icon {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+/* Medium and expanded: collapsed rail */
+@media (min-width: 600px) {
+  .md3-app { flex-direction: row; }
+  .md3-body { padding: 24px; }
+  .md3-nav {
+    flex-direction: column;
+    gap: 4px;
+    width: 96px;
+    height: auto;
+    padding: 44px 0 0;
+    background: var(--md-sys-color-surface);
+  }
+  .md3-nav__item { flex: none; min-height: 64px; }
+}
+
+/* Large and up: expanded rail */
+@media (min-width: 1200px) {
+  .md3-nav { width: 220px; padding-inline: 20px; }
+  .md3-nav__item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 56px;
+    padding-inline: 16px;
+    border-radius: var(--md-sys-shape-corner-full);
+    font: var(--md-sys-typescale-label-large);
+  }
+  .md3-nav__icon { width: 24px; }
+  .md3-nav__item[aria-current="page"] {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
 }
 ```
